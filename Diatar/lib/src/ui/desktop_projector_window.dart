@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../core/hotkeys/desktop_hotkey_dispatch.dart';
+import 'desktop_projector_input_layer.dart';
 
 class DesktopProjectorWindow extends StatefulWidget {
   const DesktopProjectorWindow({super.key, required this.monitor});
@@ -31,6 +31,7 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     _channelName,
     mode: ChannelMode.unidirectional,
   );
+
   /// A vezérlő (fő) ablak felé menő csatorna: egyirányú, mert a
   /// kezelőt a főablak regisztrálja, a vetítőablak csak hív rajta.
   final WindowMethodChannel _controlChannel = const WindowMethodChannel(
@@ -38,9 +39,6 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     mode: ChannelMode.unidirectional,
   );
   final DesktopProjectorController _controller = DesktopProjectorController();
-  final FocusNode _hotkeyFocusNode = FocusNode(
-    debugLabel: 'desktop-projector-hotkeys',
-  );
   WindowController? _currentWindowController;
   int _mainMonitor = -1;
   bool _windowReady = false;
@@ -306,7 +304,6 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
   @override
   void dispose() {
     windowManager.removeListener(this);
-    _hotkeyFocusNode.dispose();
     unawaited(_channel.setMethodCallHandler(null));
     unawaited(_controlChannel.setMethodCallHandler(null));
     _controller.dispose();
@@ -327,39 +324,6 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     unawaited(windowManager.hide());
   }
 
-  /// A vetítésbe való kattintáskor visszahozzuk a vezérlő (fő) ablakot.
-  Future<void> _onProjectionTap() async {
-    try {
-      await _controlChannel.invokeMethod('showControl');
-    } catch (_) {
-      // nem kritikus
-    }
-  }
-
-  KeyEventResult _onHotkeyEvent(FocusNode node, KeyEvent event) {
-    final AppSettings settings = _controller.settings;
-    final DesktopHotkeyCommand? command = desktopHotkeyCommandForEvent(
-      event,
-      actionHotkeys: settings.desktopActionHotkeys,
-      songHotkeys: settings.desktopSongHotkeys,
-      orderSetHotkeys: settings.desktopOrderSetHotkeys,
-    );
-    if (command == null) {
-      return KeyEventResult.ignored;
-    }
-    unawaited(
-      _controlChannel
-          .invokeMethod<void>('hotkey', command.toMap())
-          .catchError((Object error) {
-        // A továbbítás néma hiba esetén nem derülne ki, hol akadt el:
-        // érdemes egy sorban látszania, ha a rejtett vezérlőablak mellett
-        // a gyorsbillentyűk nem érnek célba.
-        debugPrint('[DesktopProjector] hotkey forward failed: $error');
-      }),
-    );
-    return KeyEventResult.handled;
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -367,24 +331,18 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
       builder: (BuildContext context, _) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          home: Focus(
-            autofocus: true,
-            focusNode: _hotkeyFocusNode,
-            onKeyEvent: _onHotkeyEvent,
+          home: DesktopProjectorInputLayer(
             child: Scaffold(
               backgroundColor: Colors.black,
               body: MouseRegion(
                 cursor: SystemMouseCursors.none,
-                child: GestureDetector(
-                  onTap: _onProjectionTap,
-                  child: CustomPaint(
-                    painter: ProjectorPainter(
-                      frame: _controller.activeFrame,
-                      globals: _controller.globals,
-                      settings: _controller.settings,
-                    ),
-                    child: const SizedBox.expand(),
+                child: CustomPaint(
+                  painter: ProjectorPainter(
+                    frame: _controller.activeFrame,
+                    globals: _controller.globals,
+                    settings: _controller.settings,
                   ),
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),

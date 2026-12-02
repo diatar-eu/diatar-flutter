@@ -46,9 +46,9 @@ class DesktopHotkeyCommand {
 
   /// Csatornán továbbítható reprezentáció.
   Map<String, Object?> toMap() => <String, Object?>{
-        'kind': desktopHotkeyKindName(kind),
-        'value': value,
-      };
+    'kind': desktopHotkeyKindName(kind),
+    'value': value,
+  };
 
   /// Visszafejti a csatornán érkező reprezentációt; érvénytelen bemenetre
   /// `null`-t ad.
@@ -96,12 +96,25 @@ DesktopHotkeyCommand? desktopHotkeyCommandForEvent(
     return null;
   }
 
-  final String? actionId = desktopHotkeyActionForEvent(event, actionHotkeys);
+  return desktopHotkeyCommandForCombo(
+    desktopHotkeyComboForEvent(event),
+    actionHotkeys: actionHotkeys,
+    songHotkeys: songHotkeys,
+    orderSetHotkeys: orderSetHotkeys,
+  );
+}
+
+DesktopHotkeyCommand? desktopHotkeyCommandForCombo(
+  String combo, {
+  required Map<String, String> actionHotkeys,
+  required Map<String, String> songHotkeys,
+  required Map<String, String> orderSetHotkeys,
+}) {
+  final String? actionId = desktopHotkeyActionForCombo(combo, actionHotkeys);
   if (actionId != null && actionId.isNotEmpty) {
     return DesktopHotkeyCommand(DesktopHotkeyKind.action, actionId);
   }
 
-  final String combo = desktopHotkeyComboForEvent(event);
   if (combo.isEmpty) {
     return null;
   }

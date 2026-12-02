@@ -8,7 +8,16 @@ String? desktopHotkeyActionForEvent(
     return null;
   }
 
-  final String combo = desktopHotkeyComboForEvent(event);
+  return desktopHotkeyActionForCombo(
+    desktopHotkeyComboForEvent(event),
+    actionHotkeys,
+  );
+}
+
+String? desktopHotkeyActionForCombo(
+  String combo,
+  Map<String, String> actionHotkeys,
+) {
   if (combo.isEmpty) {
     return null;
   }
@@ -22,10 +31,7 @@ String? desktopHotkeyActionForEvent(
   return null;
 }
 
-String? desktopHotkeyValueForCombo(
-  String combo,
-  Map<String, String> hotkeys,
-) {
+String? desktopHotkeyValueForCombo(String combo, Map<String, String> hotkeys) {
   final String normalizedCombo = _normalizeStoredCombo(combo);
   for (final MapEntry<String, String> entry in hotkeys.entries) {
     if (_normalizeStoredCombo(entry.key) == normalizedCombo) {

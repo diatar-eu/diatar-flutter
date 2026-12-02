@@ -109,7 +109,8 @@ class DesktopProjectorBridge {
     try {
       final List<WindowController> all = await WindowController.getAll();
       final bool alive = all.any(
-        (WindowController controller) => controller.windowId == current.windowId,
+        (WindowController controller) =>
+            controller.windowId == current.windowId,
       );
       if (alive) {
         return;
@@ -145,6 +146,25 @@ class DesktopProjectorBridge {
           onDesktopHotkeyCommand?.call(command);
         }
         return null;
+      case 'keyEvent':
+        final Object? arguments = call.arguments;
+        if (arguments is! Map ||
+            arguments['type'] is! String ||
+            arguments['combo'] is! String) {
+          throw ArgumentError('Invalid desktop projector key event');
+        }
+        if (arguments['type'] == 'down') {
+          final DesktopHotkeyCommand? command = desktopHotkeyCommandForCombo(
+            arguments['combo'] as String,
+            actionHotkeys: _lastSettings.desktopActionHotkeys,
+            songHotkeys: _lastSettings.desktopSongHotkeys,
+            orderSetHotkeys: _lastSettings.desktopOrderSetHotkeys,
+          );
+          if (command != null) {
+            onDesktopHotkeyCommand?.call(command);
+          }
+        }
+        return null;
       default:
         throw MissingPluginException(
           'Unknown desktop projector control method: ${call.method}',
@@ -164,6 +184,9 @@ class DesktopProjectorBridge {
     final bool newEnabled =
         _isDesktopPlatform() && settings.desktopProjectorEnabled;
     _lastSettings = settings;
+    if (newEnabled) {
+      await _controlChannel.setMethodCallHandler(_handleControlMethodCall);
+    }
 
     // Ha nem változott az engedélyezett állapot, csak továbbítjuk a
     // beállításokat (pl. monitorváltás) a meglévő vetítőablaknak.
@@ -390,7 +413,9 @@ class DesktopProjectorBridge {
     try {
       await windowManager.show();
       await windowManager.focus();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('[DesktopProjector] control restore failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       shown = false;
     }
     if (!shown) {
