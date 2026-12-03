@@ -220,7 +220,8 @@ jobs:
     name: Build Linux (${{ matrix.app }})
     needs: [detect, bump]
     if: always() && (needs.bump.result == 'success' || needs.bump.result == 'skipped')
-    runs-on: ubuntu-latest
+    # Keep native binaries compatible with Ubuntu 22.04 / glibc 2.35 and newer.
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
@@ -260,7 +261,30 @@ jobs:
 
       - name: Verify Linux Runtime Libraries
         working-directory: ${{ matrix.app }}
-        run: test -f build/linux/x64/release/bundle/lib/libquickjs_c_bridge_plugin.so
+        run: |
+          test -f build/linux/x64/release/bundle/lib/libquickjs_c_bridge_plugin.so
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          incompatible = False
+          for binary in pathlib.Path("build/linux/x64/release/bundle").rglob("*"):
+              if not binary.is_file():
+                  continue
+              with binary.open("rb") as stream:
+                  if stream.read(4) != b"\x7fELF":
+                      continue
+              versions = subprocess.check_output(
+                  ["readelf", "--version-info", "--wide", str(binary)], text=True
+              )
+              for version in set(re.findall(r"\bGLIBC_(\d+(?:\.\d+)+)\b", versions)):
+                  if tuple(map(int, version.split("."))) > (2, 35):
+                      print(f"::error file={binary}::Requires GLIBC_{version}; maximum supported is GLIBC_2.35")
+                      incompatible = True
+          sys.exit(1 if incompatible else 0)
+          PY
 
       - name: Package Linux Bundle
         working-directory: ${{ matrix.app }}/build/linux/x64/release

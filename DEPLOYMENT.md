@@ -89,6 +89,13 @@ store deployment to finish. Pages publication is enabled for the `web` and
 
 ### Web: downloadable artifacts
 
+Linux x64 bundles are built on the explicitly pinned `ubuntu-22.04` runner,
+not `ubuntu-latest`, to keep the glibc baseline at 2.35 (including Linux Mint
+22.x compatibility). Before packaging, CI checks every bundled ELF binary,
+including prebuilt plugin libraries, and rejects GLIBC requirements newer
+than 2.35. Changing the runner or adding a prebuilt library must preserve
+this baseline.
+
 Besides the web apps, the Web deploy also builds the Windows, Linux and Android artifacts and uploads them to the Pages site under `downloads/<App>/`. They are **not** linked from the landing page, but are directly downloadable at:
 
 - `https://web.diatar.eu/downloads/Diatar/Diatar.apk`

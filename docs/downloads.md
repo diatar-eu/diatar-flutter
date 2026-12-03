@@ -33,6 +33,22 @@ Windows N kiadáson a kamera- és hangfunkciókhoz a Windows Médiafunkció-csom
 is szükséges lehet. Az énektárak és egyéb tartalmak letöltése továbbra is a
 programból történik.
 
+## Linux – közvetlenül futtatható csomagok
+
+Az Intel/AMD 64 bites Linux-csomagok Ubuntu 22.04-es környezetben készülnek,
+legfeljebb glibc 2.35-ös követelménnyel. Így a Linux Mint 22.x
+(például 22.3 Xfce) rendszer glibc-verziója is megfelelő hozzájuk.
+
+- [Diatár Linux x64](https://web.diatar.eu/downloads/Diatar/Diatar-linux.tar.gz)
+- [DiaVetítő Linux x64](https://web.diatar.eu/downloads/DiaVetito/DiaVetito-linux.tar.gz)
+
+A csomag teljes tartalmát bontsd ki, és a `bundle` könyvtárban indítsd a
+programot; a mellette lévő `lib` és `data` könyvtárra is szükség van.
+GTK 3 és a program funkcióihoz szükséges rendszerkönyvtárak továbbra is kellenek.
+Ha egy régebbi letöltés `GLIBC_2.42 not found` hibát ír, töltsd le az új,
+kompatibilis buildet, vagy használd az alábbi Flatpak-csomagot.
+A rendszer glibc-jét ne cseréld kézzel újabbra.
+
 ## Linux – Flatpak-telepítők
 
 Mindkét program külön telepíthető:
