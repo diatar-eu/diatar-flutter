@@ -35,6 +35,25 @@ Ha az `XDG_DATA_HOME` környezeti változó be van állítva, a fájl annak
 `diatar_app` nevű almappa is használatban maradhat. A Dokumentumok
 könyvtárában lévő `diatar` mappa törlése tehát nem törli a beállításokat.
 
+## Vezérlőgombok
+
+A **Beállítások → Vezérlőgombok** almenüben egyenként választható ki,
+hogy mely műveletek kapjanak külön gombot a főképernyő vezérlősorában:
+**Énekrend dia**, **Zene lejátszása**, **Továbbítás a zene végén**,
+**Kotta mutatása**, **Akkordok mutatása**, **Háttérkép mutatása**,
+**Vezérlő ablak elrejtése**, **Vetítés helyett fénykép** és
+**Vetítés zárolása**. A választást a beállítások mentésével lehet megőrizni.
+Alapértelmezésben a fényképnézet és a vetítés zárolása kap külön gombot.
+
+A funkciók a **Megjelenítések** menüben (az internet és a helyi hálózat
+ikonja alatti harmadik ikon) is elérhetők maradnak, a gombok kiválasztásától
+függetlenül. A kapcsolók aktív állapotát a menüben pipa, a gombokon szín jelzi.
+Az énekrenddia csak nem üres énekrendnél, a zene végi továbbítás bekapcsolt
+zenelejátszásnál, a háttérképkapcsoló beállított háttérképnél, az ablak
+elrejtése helyi asztali vetítő használatakor, a fényképnézet pedig betöltött
+versszakfénykép esetén jelenik meg. Az átmenetileg nem használható gombok
+kijelölése megmarad, és a feltételek teljesülésekor ismét megjelennek.
+
 ## Internet
 
 - **Internetes közvetítés** — MQTT alapú távoli vetítés

@@ -127,6 +127,52 @@ void main() {
     expect(await store.loadShowPhotoInControl(), isTrue);
   });
 
+  test('preserves existing buttons until explicitly configured', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final SettingsStore store = SettingsStore();
+
+    final settings = await store.load();
+    expect(settings.projectionControlButtons, <ProjectionControlAction>{
+      ProjectionControlAction.controlPhoto,
+      ProjectionControlAction.projectionLock,
+    });
+    await store.save(settings.copyWith(projUseKotta: false));
+    expect(
+      (await store.load()).projectionControlButtons,
+      settings.projectionControlButtons,
+    );
+  });
+
+  test(
+    'persists selected buttons including an intentionally empty set',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SettingsStore store = SettingsStore();
+      for (final selected in <Set<ProjectionControlAction>>[
+        ProjectionControlAction.values.toSet(),
+        {ProjectionControlAction.musicPlayback, ProjectionControlAction.kotta},
+        {},
+      ]) {
+        await store.save(
+          (await store.load()).copyWith(projectionControlButtons: selected),
+        );
+        expect((await store.load()).projectionControlButtons, selected);
+      }
+    },
+  );
+
+  test(
+    'ignores unknown button names without restoring default buttons',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'ProjectionControlButtons': <String>['kotta', 'futureAction'],
+      });
+      expect((await SettingsStore().load()).projectionControlButtons, {
+        ProjectionControlAction.kotta,
+      });
+    },
+  );
+
   test('persists the MQTT password encrypted, never in clear text', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FlutterSecureStorage.setMockInitialValues(<String, String>{});

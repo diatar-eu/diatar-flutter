@@ -25,6 +25,7 @@ import '../utils/friendly_path.dart';
 import 'settings_sheet.dart';
 import 'custom_order_editor_sheet.dart';
 import 'merge_indicator.dart';
+import 'projection_controls.dart';
 import 'song_search_sheet.dart';
 
 String _customOrderSetDisplayName(CustomOrderSet set, AppLocalizations l10n) {
@@ -116,16 +117,6 @@ class _DiaSongGroup {
 const int _diaVirtualBookValue = -1000000;
 const int _customOrderSetHeaderValue = -3000000;
 const int _customOrderSetValueBase = -2000000;
-
-enum _ProjectionDisplayToggle {
-  songOrder,
-  musicPlayback,
-  advanceAfterMusic,
-  kotta,
-  chords,
-  backgroundImage,
-  hideControlWindow,
-}
 
 enum _HomeControlMode { books, dialist }
 
@@ -1552,27 +1543,17 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
             ? const Color(0xFFF9A825)
             : theme.colorScheme.onSurfaceVariant;
         return Tooltip(
-          message:
-              '${menuContext.l10n.useSound} / ${menuContext.l10n.advanceAfterMusic} / ${menuContext.l10n.showKotta} / ${menuContext.l10n.showChords} / ${menuContext.l10n.showBackgroundImage}',
+          message: menuContext.l10n.projectionDisplayMenu,
           child: InkResponse(
             radius: 20,
             onTap: () => unawaited(_showProjectionDisplayMenu(menuContext)),
             child: SizedBox(
               width: 22,
               height: 22,
-              child: Center(
-                child: Text(
-                  '\u266B',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: displayButtonColor,
-                    decoration: nothingShown
-                        ? TextDecoration.lineThrough
-                        : TextDecoration.none,
-                    decorationThickness: 2.0,
-                  ),
-                ),
+              child: Icon(
+                Icons.visibility_outlined,
+                size: 20,
+                color: displayButtonColor,
               ),
             ),
           ),
@@ -1583,6 +1564,7 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
 
   Widget _buildActionButtons(BuildContext context) {
     final l10n = context.l10n;
+    final controls = ProjectionControls(controller);
     return Column(
       children: <Widget>[
         SingleChildScrollView(
@@ -1619,44 +1601,26 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                     ? const Color(0xFFD32F2F)
                     : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              if (controller.hasAnyLoadedVersePhoto) ...<Widget>[
+              for (final action in controls.buttonActions) ...<Widget>[
                 const SizedBox(width: 8),
                 _actionIconButton(
                   context,
-                  icon: controller.showPhotoInControl
-                      ? Icons.photo
-                      : Icons.slideshow,
-                  tooltip: l10n.controlPhotoView,
-                  onPressed: () => controller.toggleControlPhotoView(),
-                  backgroundColor: controller.showPhotoInControl
-                      ? const Color(0xFF1976D2).withValues(alpha: 0.15)
-                      : Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.08),
-                  foregroundColor: controller.showPhotoInControl
-                      ? const Color(0xFF1976D2)
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  icon: action.icon(active: controls.isActive(action) == true),
+                  tooltip: controls.tooltip(action, l10n),
+                  onPressed: () => unawaited(controls.activate(action, l10n)),
+                  backgroundColor: controls.isActive(action) == true
+                      ? (action == ProjectionControlAction.projectionLock
+                                ? const Color(0xFFF9A825)
+                                : const Color(0xFF1976D2))
+                            .withValues(alpha: 0.15)
+                      : null,
+                  foregroundColor: controls.isActive(action) == true
+                      ? (action == ProjectionControlAction.projectionLock
+                            ? const Color(0xFFF9A825)
+                            : const Color(0xFF1976D2))
+                      : null,
                 ),
               ],
-              const SizedBox(width: 8),
-              _actionIconButton(
-                context,
-                icon: controller.settings.projectionLocked
-                    ? Icons.lock
-                    : Icons.lock_open,
-                tooltip: controller.settings.projectionLocked
-                    ? l10n.projectionUnlock
-                    : l10n.projectionLock,
-                onPressed: () => unawaited(controller.toggleProjectionLock()),
-                backgroundColor: controller.settings.projectionLocked
-                    ? const Color(0xFFF9A825).withValues(alpha: 0.15)
-                    : Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.08),
-                foregroundColor: controller.settings.projectionLocked
-                    ? const Color(0xFFF9A825)
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
               const SizedBox(width: 8),
               _actionIconButton(
                 context,
@@ -1721,7 +1685,8 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
   }
 
   Future<void> _showProjectionDisplayMenu(BuildContext buttonContext) async {
-    final String songOrderTitle = buttonContext.l10n.songOrder;
+    final l10n = buttonContext.l10n;
+    final controls = ProjectionControls(controller);
     final RenderObject? buttonObject = buttonContext.findRenderObject();
     if (buttonObject is! RenderBox) {
       return;
@@ -1741,56 +1706,26 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
       ancestor: overlayObject,
     );
 
-    final _ProjectionDisplayToggle? selected =
-        await showMenu<_ProjectionDisplayToggle>(
+    final ProjectionControlAction? selected =
+        await showMenu<ProjectionControlAction>(
           context: buttonContext,
           position: RelativeRect.fromRect(
             Rect.fromPoints(topLeft, bottomRight),
             Offset.zero & overlayObject.size,
           ),
-          items: <PopupMenuEntry<_ProjectionDisplayToggle>>[
-            PopupMenuItem<_ProjectionDisplayToggle>(
-              value: _ProjectionDisplayToggle.songOrder,
-              enabled: controller.customOrder.isNotEmpty,
-              child: Text(buttonContext.l10n.songOrderSlide),
-            ),
-            const PopupMenuDivider(),
-            CheckedPopupMenuItem<_ProjectionDisplayToggle>(
-              value: _ProjectionDisplayToggle.musicPlayback,
-              checked: controller.settings.useSound,
-              child: Text(buttonContext.l10n.useSound),
-            ),
-            CheckedPopupMenuItem<_ProjectionDisplayToggle>(
-              value: _ProjectionDisplayToggle.advanceAfterMusic,
-              checked: controller.settings.advanceAfterMusic,
-              enabled: controller.settings.useSound,
-              child: Text(buttonContext.l10n.advanceAfterMusic),
-            ),
-            const PopupMenuDivider(),
-            CheckedPopupMenuItem<_ProjectionDisplayToggle>(
-              value: _ProjectionDisplayToggle.kotta,
-              checked: controller.settings.projUseKotta,
-              child: Text(buttonContext.l10n.showKotta),
-            ),
-            CheckedPopupMenuItem<_ProjectionDisplayToggle>(
-              value: _ProjectionDisplayToggle.chords,
-              checked: controller.settings.projUseAkkord,
-              child: Text(buttonContext.l10n.showChords),
-            ),
-            CheckedPopupMenuItem<_ProjectionDisplayToggle>(
-              value: _ProjectionDisplayToggle.backgroundImage,
-              checked: controller.settings.projShowBackgroundImage,
-              child: Text(buttonContext.l10n.showBackgroundImage),
-            ),
-            if (controller.desktopProjectorEnabled) ...<
-              PopupMenuEntry<_ProjectionDisplayToggle>
-            >[
-              const PopupMenuDivider(),
-              PopupMenuItem<_ProjectionDisplayToggle>(
-                value: _ProjectionDisplayToggle.hideControlWindow,
-                child: Text(buttonContext.l10n.hideControlWindow),
-              ),
-            ],
+          items: <PopupMenuEntry<ProjectionControlAction>>[
+            for (final action in controls.availableActions)
+              if (controls.isActive(action) case final bool active)
+                CheckedPopupMenuItem<ProjectionControlAction>(
+                  value: action,
+                  checked: active,
+                  child: Text(action.label(l10n)),
+                )
+              else
+                PopupMenuItem<ProjectionControlAction>(
+                  value: action,
+                  child: Text(action.label(l10n)),
+                ),
           ],
         );
 
@@ -1798,30 +1733,7 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
       return;
     }
 
-    switch (selected) {
-      case _ProjectionDisplayToggle.songOrder:
-        await controller.showSongOrder(songOrderTitle);
-      case _ProjectionDisplayToggle.musicPlayback:
-        await controller.toggleMusicPlayback();
-      case _ProjectionDisplayToggle.advanceAfterMusic:
-        await controller.toggleAdvanceAfterMusic();
-      case _ProjectionDisplayToggle.kotta:
-        await controller.applySettings(
-          controller.settings.copyWith(
-            projUseKotta: !controller.settings.projUseKotta,
-          ),
-        );
-      case _ProjectionDisplayToggle.chords:
-        await controller.applySettings(
-          controller.settings.copyWith(
-            projUseAkkord: !controller.settings.projUseAkkord,
-          ),
-        );
-      case _ProjectionDisplayToggle.backgroundImage:
-        await controller.toggleBackgroundImageVisible();
-      case _ProjectionDisplayToggle.hideControlWindow:
-        await controller.hideControlWindow();
-    }
+    await controls.activate(selected, l10n);
   }
 
   Widget _buildSimplePreviewPane(BuildContext context) {

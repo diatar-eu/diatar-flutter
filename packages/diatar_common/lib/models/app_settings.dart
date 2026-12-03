@@ -1,9 +1,25 @@
 import 'package:flutter/widgets.dart';
 
+enum ProjectionControlAction {
+  songOrder,
+  musicPlayback,
+  advanceAfterMusic,
+  kotta,
+  chords,
+  backgroundImage,
+  hideControlWindow,
+  controlPhoto,
+  projectionLock,
+}
+
 class AppSettings {
   static const int minCustomOrderSets = 1;
   static const int maxCustomOrderSetsLimit = 20;
   static const int defaultMaxCustomOrderSets = 10;
+  static const Set<ProjectionControlAction> defaultProjectionControlButtons = {
+    ProjectionControlAction.controlPhoto,
+    ProjectionControlAction.projectionLock,
+  };
 
   const AppSettings({
     this.port = 1024,
@@ -67,6 +83,7 @@ class AppSettings {
     this.projShowBackgroundImage = true,
     this.homeViewMode = 0,
     this.homeShowHighlightControls = false,
+    this.projectionControlButtons = defaultProjectionControlButtons,
     this.homeLayoutMode = 0,
     this.presentationControlsVisible = false,
     this.homeTopBarHidden = false,
@@ -174,6 +191,7 @@ class AppSettings {
   final bool projShowBackgroundImage;
   final int homeViewMode;
   final bool homeShowHighlightControls;
+  final Set<ProjectionControlAction> projectionControlButtons;
   final int homeLayoutMode;
   final bool presentationControlsVisible;
   final bool homeTopBarHidden;
@@ -281,6 +299,7 @@ class AppSettings {
     bool? projShowBackgroundImage,
     int? homeViewMode,
     bool? homeShowHighlightControls,
+    Set<ProjectionControlAction>? projectionControlButtons,
     int? homeLayoutMode,
     bool? presentationControlsVisible,
     bool? homeTopBarHidden,
@@ -383,6 +402,8 @@ class AppSettings {
       homeViewMode: homeViewMode ?? this.homeViewMode,
       homeShowHighlightControls:
           homeShowHighlightControls ?? this.homeShowHighlightControls,
+      projectionControlButtons:
+          projectionControlButtons ?? this.projectionControlButtons,
       homeLayoutMode: homeLayoutMode ?? this.homeLayoutMode,
       presentationControlsVisible:
           presentationControlsVisible ?? this.presentationControlsVisible,

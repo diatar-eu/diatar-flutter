@@ -54,6 +54,7 @@ class SettingsStore {
   static const String _kProjShowBackgroundImage = 'ProjShowBackgroundImage';
   static const String _kHomeViewMode = 'HomeViewMode';
   static const String _kHomeShowHighlightControls = 'HomeShowHighlightControls';
+  static const String _kProjectionControlButtons = 'ProjectionControlButtons';
   static const String _kHomeLayoutMode = 'HomeLayoutMode';
   static const String _kPresentationControlsVisible =
       'PresentationControlsVisible';
@@ -310,6 +311,9 @@ class SettingsStore {
     if (!desktopActionHotkeysInitialized) {
       await prefs.setBool(_kDesktopActionHotkeysInitialized, true);
     }
+    final List<String>? projectionControlButtons = prefs.getStringList(
+      _kProjectionControlButtons,
+    );
     return AppSettings(
       port: legacyPort,
       tcpClientEnabled: tcpClientEnabled,
@@ -367,6 +371,13 @@ class SettingsStore {
       homeViewMode: prefs.getInt(_kHomeViewMode) ?? 0,
       homeShowHighlightControls:
           prefs.getBool(_kHomeShowHighlightControls) ?? false,
+      projectionControlButtons: projectionControlButtons != null
+          ? ProjectionControlAction.values
+                .where(
+                  (action) => projectionControlButtons.contains(action.name),
+                )
+                .toSet()
+          : AppSettings.defaultProjectionControlButtons,
       homeLayoutMode: prefs.getInt(_kHomeLayoutMode) ?? 0,
       presentationControlsVisible:
           prefs.getBool(_kPresentationControlsVisible) ?? false,
@@ -510,6 +521,10 @@ class SettingsStore {
     await prefs.setBool(
       _kHomeShowHighlightControls,
       settings.homeShowHighlightControls,
+    );
+    await prefs.setStringList(
+      _kProjectionControlButtons,
+      settings.projectionControlButtons.map((action) => action.name).toList(),
     );
     await prefs.setInt(_kHomeLayoutMode, settings.homeLayoutMode);
     await prefs.setBool(

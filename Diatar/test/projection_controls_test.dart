@@ -1,0 +1,304 @@
+import 'package:diatar_app/l10n/generated/app_localizations.dart';
+import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
+import 'package:diatar_app/src/services/pic_plc_service.dart';
+import 'package:diatar_app/src/ui/home_page.dart';
+import 'package:diatar_app/src/ui/projection_controls.dart';
+import 'package:diatar_app/src/ui/settings_sheet.dart';
+import 'package:diatar_common/diatar_common.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Controller extends DiatarMainController {
+  bool hasOrder = false;
+  bool hasPhoto = false;
+  bool hasDesktopProjector = false;
+  final List<ProjectionControlAction> invoked = [];
+
+  @override
+  bool get hasAnyLoadedVersePhoto => hasPhoto;
+
+  @override
+  bool get desktopProjectorEnabled => hasDesktopProjector;
+
+  @override
+  List<CustomOrderEntry> get customOrder => hasOrder
+      ? const [
+          CustomOrderEntry(
+            fileName: '',
+            songIndex: -1,
+            verseIndex: 0,
+            label: '',
+          ),
+        ]
+      : const [];
+
+  @override
+  Future<void> showSongOrder(String title) async =>
+      invoked.add(ProjectionControlAction.songOrder);
+
+  @override
+  Future<void> toggleMusicPlayback() async =>
+      invoked.add(ProjectionControlAction.musicPlayback);
+
+  @override
+  Future<void> toggleAdvanceAfterMusic() async =>
+      invoked.add(ProjectionControlAction.advanceAfterMusic);
+
+  @override
+  Future<void> toggleSheetMusicVisible() async =>
+      invoked.add(ProjectionControlAction.kotta);
+
+  @override
+  Future<void> toggleChordsVisible() async =>
+      invoked.add(ProjectionControlAction.chords);
+
+  @override
+  Future<void> toggleBackgroundImageVisible() async =>
+      invoked.add(ProjectionControlAction.backgroundImage);
+
+  @override
+  Future<void> hideControlWindow() async =>
+      invoked.add(ProjectionControlAction.hideControlWindow);
+
+  @override
+  void toggleControlPhotoView() =>
+      invoked.add(ProjectionControlAction.controlPhoto);
+
+  @override
+  Future<void> toggleProjectionLock() async =>
+      invoked.add(ProjectionControlAction.projectionLock);
+}
+
+Widget _app(Widget home) => MaterialApp(
+  locale: const Locale('hu'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: home,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late AppLocalizations l10n;
+  final audioEventChannels = <MethodChannel>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('xyz.luan/audioplayers'),
+      (call) async {
+        if (call.method == 'create') {
+          final playerId = (call.arguments as Map)['playerId'] as String;
+          final channel = MethodChannel(
+            'xyz.luan/audioplayers/events/$playerId',
+          );
+          audioEventChannels.add(channel);
+          messenger.setMockMethodCallHandler(channel, (_) async => null);
+        }
+        return null;
+      },
+    );
+    l10n = await AppLocalizations.delegate.load(const Locale('hu'));
+  });
+
+  tearDown(() {
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('xyz.luan/audioplayers'),
+      null,
+    );
+    for (final channel in audioEventChannels) {
+      messenger.setMockMethodCallHandler(channel, null);
+    }
+    audioEventChannels.clear();
+  });
+
+  test('hides unavailable actions without losing button selections', () {
+    final controller = _Controller()
+      ..settings = AppSettings(
+        projectionControlButtons: ProjectionControlAction.values.toSet(),
+        advanceAfterMusic: true,
+      );
+    final controls = ProjectionControls(controller);
+
+    expect(controls.availableActions, [
+      ProjectionControlAction.musicPlayback,
+      ProjectionControlAction.kotta,
+      ProjectionControlAction.chords,
+      ProjectionControlAction.projectionLock,
+    ]);
+    expect(controls.buttonActions, controls.availableActions);
+
+    controller
+      ..hasOrder = true
+      ..hasPhoto = true
+      ..hasDesktopProjector = true
+      ..settings = controller.settings.copyWith(
+        useSound: true,
+        blankPicPath: 'background.png',
+      );
+    expect(controls.availableActions, ProjectionControlAction.values);
+    expect(controls.buttonActions, ProjectionControlAction.values);
+
+    controller.settings = controller.settings.copyWith(
+      projectionControlButtons: {},
+    );
+    expect(controls.buttonActions, isEmpty);
+    expect(controls.availableActions, ProjectionControlAction.values);
+  });
+
+  testWidgets('buttons and menu dispatch the same nine actions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2200, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = _Controller()
+      ..hasOrder = true
+      ..hasPhoto = true
+      ..hasDesktopProjector = true
+      ..settings = AppSettings(
+        useSound: true,
+        blankPicPath: 'background.png',
+        projectionControlButtons: ProjectionControlAction.values.toSet(),
+      );
+    await tester.pumpWidget(_app(DiatarHomePage(controller: controller)));
+    await tester.pumpAndSettle();
+
+    for (final action in ProjectionControlAction.values) {
+      final button = find.byTooltip(action.label(l10n));
+      expect(button, findsOneWidget);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(controller.invoked.last, action);
+
+      await tester.tap(find.byTooltip(l10n.projectionDisplayMenu));
+      await tester.pumpAndSettle();
+      final item = find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuItem<ProjectionControlAction> &&
+            widget.value == action,
+      );
+      await tester.ensureVisible(item);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(controller.invoked.last, action);
+    }
+    expect(
+      controller.invoked,
+      ProjectionControlAction.values.expand((action) => [action, action]),
+    );
+  });
+
+  testWidgets('unselected actions remain in the menu but not the button row', (
+    tester,
+  ) async {
+    final controller = _Controller()
+      ..settings = const AppSettings(projectionControlButtons: {});
+    await tester.pumpWidget(_app(DiatarHomePage(controller: controller)));
+    await tester.pumpAndSettle();
+    for (final action in ProjectionControlAction.values) {
+      expect(find.byTooltip(action.label(l10n)), findsNothing);
+    }
+    expect(
+      find.descendant(
+        of: find.byTooltip(l10n.projectionDisplayMenu),
+        matching: find.byIcon(Icons.visibility_outlined),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip(l10n.projectionDisplayMenu));
+    await tester.pumpAndSettle();
+    for (final action in ProjectionControlAction.values) {
+      expect(
+        find.text(action.label(l10n)),
+        ProjectionControls(controller).availableActions.contains(action)
+            ? findsOneWidget
+            : findsNothing,
+      );
+    }
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is PopupMenuItem<ProjectionControlAction> &&
+            widget.value == ProjectionControlAction.kotta,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.invoked, [ProjectionControlAction.kotta]);
+  });
+
+  testWidgets(
+    'control button submenu saves the independently selected actions',
+    (tester) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'Diatar',
+        packageName: 'eu.diatar',
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      AppSettings? saved;
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: DiatarSettingsSheet(
+              initialSettings: const AppSettings(tcpClientEnabled: false),
+              initialPicPlcConfiguration: const PicPlcConfiguration(),
+              onApply: (settings) async => saved = settings,
+              onApplyPicPlc: (_) async {},
+              onExitRequested: () {},
+              onReloadBooksRequested: () {},
+              onRemoteStopRequested: () {},
+              onRemoteShutdownRequested: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        l10n.settingsControlButtonsTitle.toLowerCase(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsControlButtonsSummary), findsOneWidget);
+      expect(find.text(l10n.settingsControlButtonsDescription), findsNothing);
+      await tester.tap(find.text(l10n.settingsControlButtonsTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsControlButtonsDescription), findsOneWidget);
+
+      for (final action in ProjectionControlAction.values) {
+        final checkbox = find.widgetWithText(
+          CheckboxListTile,
+          action.label(l10n),
+        );
+        await tester.ensureVisible(checkbox);
+        expect(
+          tester.widget<CheckboxListTile>(checkbox).value,
+          AppSettings.defaultProjectionControlButtons.contains(action),
+        );
+        await tester.tap(checkbox);
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text(l10n.ok));
+      await tester.tap(find.text(l10n.ok));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(l10n.save));
+      await tester.tap(find.text(l10n.save));
+      await tester.pumpAndSettle();
+
+      expect(
+        saved?.projectionControlButtons,
+        ProjectionControlAction.values.toSet().difference(
+          AppSettings.defaultProjectionControlButtons,
+        ),
+      );
+    },
+  );
+}

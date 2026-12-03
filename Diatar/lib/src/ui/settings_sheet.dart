@@ -34,6 +34,7 @@ import '../core/settings/internet_credentials_policy.dart';
 import '../utils/friendly_path.dart';
 import '../utils/ios_platform.dart';
 import 'onboarding_sheet.dart';
+import 'projection_controls.dart';
 
 class SongHotkeyOption {
   const SongHotkeyOption({required this.id, required this.label});
@@ -175,6 +176,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   late int _maxCustomOrderSets;
   late bool _diaAutoSaveEnabled;
   late bool _homeShowHighlightControls;
+  late Set<ProjectionControlAction> _projectionControlButtons;
   late bool _projHCenter;
   late bool _projVCenter;
   late bool _projUseAkkord;
@@ -290,6 +292,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       AppSettings.maxCustomOrderSetsLimit,
     );
     _homeShowHighlightControls = s.homeShowHighlightControls;
+    _projectionControlButtons = Set.of(s.projectionControlButtons);
     _projHCenter = s.projHCenter;
     _projVCenter = s.projVCenter;
     _projUseAkkord = s.projUseAkkord;
@@ -473,6 +476,11 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       query,
       'altalanos tema nyelv language gorgetheto akkord kotta hatterkep szokiemeles ${l10n.diagnosticsTitle} ${l10n.diagnosticsShare}',
     );
+    final bool showControlButtons = _matches(
+      query,
+      '${l10n.settingsControlButtonsTitle} ${l10n.settingsControlButtonsDescription} '
+      '${ProjectionControlAction.values.map((action) => action.label(l10n)).join(' ')}',
+    );
     final bool showSpeech =
         !kIsWeb &&
         _matches(query, 'beszedfelismero speech recognition mikrofon');
@@ -507,6 +515,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         showProjection ||
         showFiles ||
         showGeneral ||
+        showControlButtons ||
         showChords ||
         showSpeech ||
         showSystem ||
@@ -668,6 +677,15 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
                       description: l10n.settingsGeneralDescription,
                     ),
                   if (showGeneral && showChords) const Divider(height: 1),
+                  if (showControlButtons) ...<Widget>[
+                    _settingsTile(
+                      leading: const Icon(Icons.smart_button_outlined),
+                      title: Text(l10n.settingsControlButtonsTitle),
+                      subtitle: Text(l10n.settingsControlButtonsSummary),
+                      onTap: _openControlButtonSettings,
+                    ),
+                    const Divider(height: 1),
+                  ],
                   if (showChords)
                     _settingsTile(
                       leading: const Icon(Icons.music_note_outlined),
@@ -2178,6 +2196,29 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
           ),
         ];
       },
+    );
+  }
+
+  Future<void> _openControlButtonSettings() {
+    return _openSectionSheet(
+      title: context.l10n.settingsControlButtonsTitle,
+      builder: (context, setBoth) => <Widget>[
+        Text(context.l10n.settingsControlButtonsDescription),
+        for (final action in ProjectionControlAction.values)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(action.icon()),
+            title: Text(action.label(context.l10n)),
+            value: _projectionControlButtons.contains(action),
+            onChanged: (selected) => setBoth(() {
+              if (selected == true) {
+                _projectionControlButtons.add(action);
+              } else {
+                _projectionControlButtons.remove(action);
+              }
+            }),
+          ),
+      ],
     );
   }
 
@@ -4547,6 +4588,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       projBackTrans: _projBackTrans.clamp(0, 100),
       projBlankTrans: _projBlankTrans.clamp(0, 100),
       homeShowHighlightControls: _homeShowHighlightControls,
+      projectionControlButtons: Set.unmodifiable(_projectionControlButtons),
       appThemeMode: _appThemeMode.clamp(0, 1),
       appLanguage: _appLanguage,
       maxCustomOrderSets: _maxCustomOrderSets.clamp(
