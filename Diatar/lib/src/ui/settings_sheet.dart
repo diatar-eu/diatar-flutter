@@ -50,7 +50,7 @@ class CustomOrderSetOption {
   final String name;
 }
 
-enum DiatarSettingsInitialSection { internet, localNetwork }
+enum DiatarSettingsInitialSection { internet, localNetwork, controlButtons }
 
 class _DiatarTransferProgress {
   const _DiatarTransferProgress({
@@ -354,6 +354,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         break;
       case DiatarSettingsInitialSection.localNetwork:
         await _openLocalNetworkSettings();
+        break;
+      case DiatarSettingsInitialSection.controlButtons:
+        await _openControlButtonSettings();
         break;
       case null:
         return;
@@ -2200,8 +2203,21 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   }
 
   Future<void> _openControlButtonSettings() {
+    final bool sectionOnly =
+        widget.initialSection == DiatarSettingsInitialSection.controlButtons &&
+        widget.closeAfterInitialSectionClose;
     return _openSectionSheet(
       title: context.l10n.settingsControlButtonsTitle,
+      showCancelButton: sectionOnly,
+      onConfirmClose: sectionOnly
+          ? () => _applySettingsSafely(
+              widget.initialSettings.copyWith(
+                projectionControlButtons: Set.unmodifiable(
+                  _projectionControlButtons,
+                ),
+              ),
+            )
+          : null,
       builder: (context, setBoth) => <Widget>[
         Text(context.l10n.settingsControlButtonsDescription),
         for (final action in ProjectionControlAction.values)
@@ -4366,7 +4382,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     bool isDismissible = true,
     bool enableDrag = true,
     bool showCancelButton = false,
-    bool Function()? onConfirmClose,
+    FutureOr<bool> Function()? onConfirmClose,
     VoidCallback? onCancel,
     required List<Widget> Function(
       BuildContext context,
@@ -4426,10 +4442,10 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
                                 ),
                               const Spacer(),
                               FilledButton(
-                                onPressed: () {
+                                onPressed: () async {
                                   final bool canClose =
-                                      onConfirmClose?.call() ?? true;
-                                  if (canClose) {
+                                      await onConfirmClose?.call() ?? true;
+                                  if (canClose && context.mounted) {
                                     Navigator.of(context).pop(true);
                                   }
                                 },

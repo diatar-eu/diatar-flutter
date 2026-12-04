@@ -44,6 +44,10 @@ hogy mely műveletek kapjanak külön gombot a főképernyő vezérlősorában:
 **Vezérlő ablak elrejtése**, **Vetítés helyett fénykép** és
 **Vetítés zárolása**. A választást a beállítások mentésével lehet megőrizni.
 Alapértelmezésben a fényképnézet és a vetítés zárolása kap külön gombot.
+A **Megjelenítések** menü végén, elválasztóvonal alatt található
+**Beállítás...** pont közvetlenül ezt az alrészt nyitja meg. Innen megnyitva
+a **Rendben** menti a választást és visszatér a főképernyőre; a **Mégse**
+változtatás nélkül zárja be.
 
 A funkciók a **Megjelenítések** menüben (az internet és a helyi hálózat
 ikonja alatti harmadik ikon) is elérhetők maradnak, a gombok kiválasztásától

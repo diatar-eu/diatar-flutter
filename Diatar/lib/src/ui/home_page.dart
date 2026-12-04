@@ -1706,34 +1706,47 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
       ancestor: overlayObject,
     );
 
-    final ProjectionControlAction? selected =
-        await showMenu<ProjectionControlAction>(
-          context: buttonContext,
-          position: RelativeRect.fromRect(
-            Rect.fromPoints(topLeft, bottomRight),
-            Offset.zero & overlayObject.size,
-          ),
-          items: <PopupMenuEntry<ProjectionControlAction>>[
-            for (final action in controls.availableActions)
-              if (controls.isActive(action) case final bool active)
-                CheckedPopupMenuItem<ProjectionControlAction>(
-                  value: action,
-                  checked: active,
-                  child: Text(action.label(l10n)),
-                )
-              else
-                PopupMenuItem<ProjectionControlAction>(
-                  value: action,
-                  child: Text(action.label(l10n)),
-                ),
-          ],
-        );
+    final Object? selected = await showMenu<Object>(
+      context: buttonContext,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(topLeft, bottomRight),
+        Offset.zero & overlayObject.size,
+      ),
+      items: <PopupMenuEntry<Object>>[
+        for (final action in controls.availableActions)
+          if (controls.isActive(action) case final bool active)
+            CheckedPopupMenuItem<ProjectionControlAction>(
+              value: action,
+              checked: active,
+              child: Text(action.label(l10n)),
+            )
+          else
+            PopupMenuItem<ProjectionControlAction>(
+              value: action,
+              child: Text(action.label(l10n)),
+            ),
+        const PopupMenuDivider(),
+        PopupMenuItem<DiatarSettingsInitialSection>(
+          value: DiatarSettingsInitialSection.controlButtons,
+          child: Text(l10n.projectionDisplaySettings),
+        ),
+      ],
+    );
 
     if (selected == null) {
       return;
     }
 
-    await controls.activate(selected, l10n);
+    if (selected is ProjectionControlAction) {
+      await controls.activate(selected, l10n);
+    } else if (selected == DiatarSettingsInitialSection.controlButtons &&
+        mounted) {
+      await _openSettings(
+        context,
+        initialSection: DiatarSettingsInitialSection.controlButtons,
+        sectionOnly: true,
+      );
+    }
   }
 
   Widget _buildSimplePreviewPane(BuildContext context) {

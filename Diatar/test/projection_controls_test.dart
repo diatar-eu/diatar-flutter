@@ -16,6 +16,14 @@ class _Controller extends DiatarMainController {
   bool hasPhoto = false;
   bool hasDesktopProjector = false;
   final List<ProjectionControlAction> invoked = [];
+  final List<AppSettings> appliedSettings = [];
+
+  @override
+  Future<void> applySettings(AppSettings newSettings) async {
+    appliedSettings.add(newSettings);
+    settings = newSettings;
+    notifyListeners();
+  }
 
   @override
   bool get hasAnyLoadedVersePhoto => hasPhoto;
@@ -88,6 +96,13 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Diatar',
+      packageName: 'eu.diatar',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     messenger.setMockMethodCallHandler(
       const MethodChannel('xyz.luan/audioplayers'),
       (call) async {
@@ -237,13 +252,6 @@ void main() {
   testWidgets(
     'control button submenu saves the independently selected actions',
     (tester) async {
-      PackageInfo.setMockInitialValues(
-        appName: 'Diatar',
-        packageName: 'eu.diatar',
-        version: '1.0.0',
-        buildNumber: '1',
-        buildSignature: '',
-      );
       AppSettings? saved;
       await tester.pumpWidget(
         _app(
@@ -301,4 +309,58 @@ void main() {
       );
     },
   );
+
+  for (final save in [false, true]) {
+    testWidgets('menu settings opens only button settings (save: $save)', (
+      tester,
+    ) async {
+      final controller = _Controller()
+        ..settings = const AppSettings(projectionControlButtons: {});
+      await tester.pumpWidget(_app(DiatarHomePage(controller: controller)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(l10n.projectionDisplayMenu));
+      await tester.pumpAndSettle();
+
+      final menuEntries = tester
+          .widgetList<PopupMenuEntry<Object>>(
+            find.byWidgetPredicate(
+              (widget) => widget is PopupMenuEntry<Object>,
+            ),
+          )
+          .toList();
+      expect(menuEntries[menuEntries.length - 2], isA<PopupMenuDivider>());
+      expect(
+        (menuEntries.last as PopupMenuItem<DiatarSettingsInitialSection>).value,
+        DiatarSettingsInitialSection.controlButtons,
+      );
+      final settingsItem = find.text(l10n.projectionDisplaySettings);
+      await tester.ensureVisible(settingsItem);
+      await tester.tap(settingsItem);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsControlButtonsDescription), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNWidgets(9));
+      expect(find.text(l10n.settingsSearchLabel).hitTestable(), findsNothing);
+      final checkbox = find.widgetWithText(CheckboxListTile, l10n.showKotta);
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      final close = find.text(save ? l10n.ok : l10n.cancel).hitTestable();
+      await tester.ensureVisible(find.text(save ? l10n.ok : l10n.cancel).last);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DiatarSettingsSheet), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(controller.appliedSettings, hasLength(save ? 1 : 0));
+      expect(
+        controller.settings.projectionControlButtons,
+        save ? {ProjectionControlAction.kotta} : <ProjectionControlAction>{},
+      );
+      expect(
+        find.byTooltip(l10n.showKotta),
+        save ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 }

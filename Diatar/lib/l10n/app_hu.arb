@@ -78,6 +78,7 @@
   "projectionOff": "Vetítés KI",
   "hideControlWindow": "Vezérlő ablak elrejtése",
   "projectionDisplayMenu": "Megjelenítések",
+  "projectionDisplaySettings": "Beállítás...",
   "settingsControlButtonsTitle": "Vezérlőgombok",
   "settingsControlButtonsSummary": "Válaszd ki, mely funkciók jelenjenek meg külön gombként a vezérlőn.",
   "settingsControlButtonsDescription": "Válaszd ki, mely funkciók jelenjenek meg külön gombként a vezérlőn. A funkciók a Megjelenítések menüben is elérhetők maradnak. Csak az adott beállításokkal és tartalommal használható műveletek jelennek meg.",

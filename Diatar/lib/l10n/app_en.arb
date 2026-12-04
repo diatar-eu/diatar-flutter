@@ -78,6 +78,7 @@
   "projectionOff": "Projection OFF",
   "hideControlWindow": "Hide control window",
   "projectionDisplayMenu": "Display options",
+  "projectionDisplaySettings": "Settings...",
   "settingsControlButtonsTitle": "Control buttons",
   "settingsControlButtonsSummary": "Choose which functions appear as separate control buttons.",
   "settingsControlButtonsDescription": "Choose which functions appear as separate control buttons. The functions remain available in the Display options menu as well. Only actions available with the current settings and content are shown.",
