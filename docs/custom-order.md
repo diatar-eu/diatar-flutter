@@ -18,6 +18,10 @@ Több versszak együttes beszúrásakor az utolsó beszúrt versszak lesz kijel�
 így a következő beszúrás az új versszakok után folytatódik. Ez az énekválasztóból
 és a keresésből történő beszúrásra is érvényes.
 
+Üres diasor kiválasztásakor az előnézet és a vetítés egyetlen, cím nélküli
+üres diát mutat. A diasor listája ilyenkor üres marad, a keret fölött a
+diasor neve továbbra is olvasható. A léptetés nem vált át másik énekre.
+
 Androidon a **Betöltés** gomb a rendszer dokumentumválasztóját nyitja
 meg. A betöltés az eredeti fájlnevet használja akkor is, ha a tárhelyszolgáltató
 általános bináris fájlként jelzi a `.dia` dokumentumot.

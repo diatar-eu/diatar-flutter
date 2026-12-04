@@ -1869,6 +1869,16 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
         onPreviewLongPress: onPreviewLongPress,
       );
     }
+    if (controller.emptyCustomOrderSelected &&
+        !controller.liveSubtitlesActive) {
+      return _CustomTextPreview(
+        controller: controller,
+        title: '',
+        lines: const <String>[],
+        onPreviewTap: onPreviewTap,
+        onPreviewLongPress: onPreviewLongPress,
+      );
+    }
     final CustomOrderEntry? projectedCustom =
         controller.projectedCustomOrderEntry;
 
@@ -4890,6 +4900,7 @@ class _DialistPanelState extends State<_DialistPanel> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: context.l10n.dialistNamedLabel(dialistName),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: const OutlineInputBorder(),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
@@ -4898,7 +4909,7 @@ class _DialistPanelState extends State<_DialistPanel> {
                     ),
                   ),
                   child: entries.isEmpty
-                      ? const SizedBox.shrink()
+                      ? const SizedBox.expand()
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: ListView.builder(

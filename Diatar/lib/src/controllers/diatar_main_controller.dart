@@ -482,7 +482,7 @@ class DiatarMainController extends ChangeNotifier {
         _lastImportedCustomOrderBaseName = active.baseName;
         _customOrderSourceType = active.sourceType;
         customOrderActive = active.entries.isNotEmpty;
-        _diaVirtualBookSelected = active.entries.isNotEmpty;
+        _diaVirtualBookSelected = true;
         _customOrderCursor = active.entries.isEmpty
             ? -1
             : active.cursor.clamp(0, active.entries.length - 1);
@@ -593,7 +593,7 @@ class DiatarMainController extends ChangeNotifier {
     _lastImportedCustomOrderBaseName = set.baseName;
     _customOrderSourceType = set.sourceType;
     customOrderActive = set.entries.isNotEmpty;
-    _diaVirtualBookSelected = set.entries.isNotEmpty;
+    _diaVirtualBookSelected = true;
     _customOrderCursor = set.entries.isEmpty
         ? -1
         : set.cursor.clamp(0, set.entries.length - 1);
@@ -612,7 +612,7 @@ class DiatarMainController extends ChangeNotifier {
         await _syncCurrentDia();
       }
     } else {
-      notifyListeners();
+      await _syncCurrentDia();
     }
   }
 
@@ -705,7 +705,7 @@ class DiatarMainController extends ChangeNotifier {
     );
     if (index == _activeOrderSetIndex) {
       customOrderActive = !currentlyEnabled && _customOrder.isNotEmpty;
-      _diaVirtualBookSelected = customOrderActive;
+      _diaVirtualBookSelected = !currentlyEnabled;
     }
     await _persistAllSets();
     notifyListeners();
@@ -723,7 +723,7 @@ class DiatarMainController extends ChangeNotifier {
       _ensureCustomOrderSet();
       _customOrder = const <CustomOrderEntry>[];
       customOrderActive = false;
-      _diaVirtualBookSelected = false;
+      _diaVirtualBookSelected = true;
       _customOrderCursor = -1;
       _projectedCustomCursor = -1;
       _lastImportedCustomOrderBaseName = null;
@@ -741,7 +741,7 @@ class DiatarMainController extends ChangeNotifier {
         _lastImportedCustomOrderBaseName = set.baseName;
         _customOrderSourceType = set.sourceType;
         customOrderActive = set.entries.isNotEmpty;
-        _diaVirtualBookSelected = set.entries.isNotEmpty;
+        _diaVirtualBookSelected = true;
         _customOrderCursor = set.entries.isEmpty
             ? -1
             : set.cursor.clamp(0, set.entries.length - 1);
@@ -762,7 +762,7 @@ class DiatarMainController extends ChangeNotifier {
         await _syncCurrentDia();
       }
     } else {
-      notifyListeners();
+      await _syncCurrentDia();
     }
   }
 
@@ -812,11 +812,11 @@ class DiatarMainController extends ChangeNotifier {
     _lastImportedCustomOrderBaseName = trimmed;
     _customOrderSourceType = null;
     customOrderActive = false;
-    _diaVirtualBookSelected = false;
+    _diaVirtualBookSelected = true;
     _customOrderCursor = -1;
     _projectedCustomCursor = -1;
     await _persistAllSets();
-    notifyListeners();
+    await _syncCurrentDia();
   }
 
   /// A kereséshez eloallitott, izolátumban keresheto index.
@@ -943,7 +943,14 @@ class DiatarMainController extends ChangeNotifier {
 
   String? get lastImportedCustomOrderBaseName =>
       _lastImportedCustomOrderBaseName;
-  String? get suggestedCustomOrderBaseName => lastImportedCustomOrderBaseName;
+  String? get suggestedCustomOrderBaseName {
+    final String? baseName = lastImportedCustomOrderBaseName;
+    if (baseName != null && baseName.trim().isNotEmpty) {
+      return baseName;
+    }
+    final String name = _activeOrderSet?.displayName ?? '';
+    return name.isEmpty ? null : name;
+  }
 
   bool get customOrderLooksLikeZsolozsma =>
       _customOrder.isNotEmpty &&
@@ -959,8 +966,9 @@ class DiatarMainController extends ChangeNotifier {
       );
   String get zsolozsmaLastDiagnostics => _zsolozsmaLastDiagnostics;
   bool get hasImportedCustomOrderDia => _customOrder.isNotEmpty;
-  bool get diaVirtualBookSelected =>
-      _diaVirtualBookSelected && hasImportedCustomOrderDia;
+  bool get diaVirtualBookSelected => _diaVirtualBookSelected;
+  bool get emptyCustomOrderSelected =>
+      diaVirtualBookSelected && _customOrder.isEmpty;
   bool get shouldAutoOpenDownloadDialog =>
       !_startupDownloadDialogHandled &&
       !loading &&
@@ -2790,6 +2798,12 @@ class DiatarMainController extends ChangeNotifier {
 
   void selectDiaVirtualBook() {
     if (_customOrder.isEmpty) {
+      _dismissSongOrderPreview();
+      _diaVirtualBookSelected = true;
+      customOrderActive = false;
+      _customOrderCursor = -1;
+      _projectedCustomCursor = -1;
+      unawaited(_syncCurrentDia());
       return;
     }
     final DtxBook? oldBook = currentBook;
@@ -2823,7 +2837,8 @@ class DiatarMainController extends ChangeNotifier {
     // Ha beállított diasor van aktív, a kötetek nézetben is maradjon
     // kiválasztva (ne ugorjon vissza egy kötetre), így a diasor
     // váltása minden nézetben nyomon követhető.
-    if (_activeOrderSetIndex >= 0 && _customOrder.isNotEmpty) {
+    if (_activeOrderSetIndex >= 0 &&
+        (_customOrder.isNotEmpty || emptyCustomOrderSelected)) {
       _diaVirtualBookSelected = true;
       _projectedCustomCursor = -1;
       notifyListeners();
@@ -3033,7 +3048,7 @@ class DiatarMainController extends ChangeNotifier {
           _customOrderSets[_activeOrderSetIndex].copyWith(isModified: true);
     }
     if (_customOrder.isEmpty) {
-      _diaVirtualBookSelected = false;
+      _diaVirtualBookSelected = activate || _diaVirtualBookSelected;
       _lastImportedCustomOrderBaseName = null;
       _customOrderSourceType = null;
     }
@@ -3077,7 +3092,11 @@ class DiatarMainController extends ChangeNotifier {
       await _persistCurrentCustomOrder();
       _persistActiveSetToSets();
       await _persistAllSets();
-      notifyListeners();
+      if (shouldSyncProjection && emptyCustomOrderSelected) {
+        await _syncCurrentDia();
+      } else {
+        notifyListeners();
+      }
     }
   }
 
@@ -4033,7 +4052,7 @@ class DiatarMainController extends ChangeNotifier {
       _lastImportedCustomOrderBaseName = baseName;
       _customOrderSourceType = null;
       customOrderActive = activate && imported.isNotEmpty;
-      _diaVirtualBookSelected = imported.isNotEmpty;
+      _diaVirtualBookSelected = activate || imported.isNotEmpty;
       _customOrderCursor = imported.isEmpty ? -1 : 0;
       _projectedCustomCursor = -1;
       await _persistCurrentCustomOrder();
@@ -4041,10 +4060,12 @@ class DiatarMainController extends ChangeNotifier {
       if (customOrderActive) {
         _selectByCustomOrderCursor(_customOrderCursor, sync: false);
         await _syncCurrentDia();
+      } else if (emptyCustomOrderSelected) {
+        await _syncCurrentDia();
       }
     }
 
-    _diaVirtualBookSelected = _customOrder.isNotEmpty;
+    _diaVirtualBookSelected = activate || _customOrder.isNotEmpty;
     _setStatus('statusOrderLoaded', <String, String>{
       'count': '${imported.length}',
       'path': path,
@@ -4270,6 +4291,9 @@ class DiatarMainController extends ChangeNotifier {
       books.isEmpty ? null : books[bookIndex.clamp(0, books.length - 1)];
 
   DtxSong? get currentSong {
+    if (emptyCustomOrderSelected) {
+      return null;
+    }
     final DtxBook? b = currentBook;
     if (b == null || b.songs.isEmpty) {
       return null;
@@ -4404,7 +4428,7 @@ class DiatarMainController extends ChangeNotifier {
     }
 
     _dismissSongOrderPreview();
-    if (customOrderActive) {
+    if (customOrderActive || diaVirtualBookSelected) {
       _persistActiveSetToSets();
       customOrderActive = false;
       _activeOrderSetIndex = -1;
@@ -4786,6 +4810,9 @@ class DiatarMainController extends ChangeNotifier {
   }
 
   int _currentDiaGroupStartIndex() {
+    if (_customOrder.isEmpty) {
+      return -1;
+    }
     int current = _currentCustomOrderIndex();
     if (current < 0 || current >= _customOrder.length) {
       current = _customOrderCursor.clamp(0, _customOrder.length - 1);
@@ -5223,7 +5250,9 @@ class DiatarMainController extends ChangeNotifier {
     final DtxVerse? verse = currentVerse;
     final List<String> lines = projectionDisplayLines;
 
-    final String bookNick = book?.displayName ?? '';
+    final String bookNick = emptyCustomOrderSelected
+        ? ''
+        : book?.displayName ?? '';
     final String songTitle = song?.title ?? '';
     final String verseTitle = (verse?.name ?? '').trim();
     final bool hideVerseInTitle = verseTitle.isEmpty;
