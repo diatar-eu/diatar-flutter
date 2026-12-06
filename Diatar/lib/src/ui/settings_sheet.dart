@@ -30,11 +30,14 @@ import '../services/pic_plc_service.dart';
 import '../services/web_diavetito_url.dart';
 import '../services/wol_service.dart';
 import '../core/hotkeys/desktop_hotkey.dart';
+import '../core/hotkeys/desktop_hotkey_dispatch.dart';
 import '../core/settings/internet_credentials_policy.dart';
 import '../utils/friendly_path.dart';
 import '../utils/ios_platform.dart';
 import 'onboarding_sheet.dart';
 import 'projection_controls.dart';
+import 'desktop_hotkey_labels.dart';
+import 'settings_error_dialog.dart';
 
 class SongHotkeyOption {
   const SongHotkeyOption({required this.id, required this.label});
@@ -1861,16 +1864,14 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     );
   }
 
-  bool _applyWakeOnLanSettings() {
+  Future<bool> _applyWakeOnLanSettings() async {
     final List<String> wolTargets = _parseWolTargets(_wolTargets.text);
     final String broadcast = _wolBroadcastAddress.text.trim();
     final int? port = int.tryParse(_wolPort.text.trim());
     if (_wolEnabled) {
       final String? error = _validateWolSettings(wolTargets, broadcast, port);
       if (error != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error)));
+        await showSettingsErrorDialog(context, error);
         return false;
       }
     }
@@ -1884,8 +1885,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       wolPort: port ?? widget.initialSettings.wolPort,
     );
 
-    unawaited(_applySettingsSafely(updated));
-    return true;
+    return _applySettingsSafely(updated);
   }
 
   String? _validateWolSettings(
@@ -1911,7 +1911,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     return null;
   }
 
-  bool _applyNetworkSettings() {
+  Future<bool> _applyNetworkSettings() async {
     final String mqttUser = _mqttUser.text.trim();
     final String mqttPassword = _resolveMqttPassword(mqttUser);
     final List<String> tcpTargets = kIsWeb
@@ -1922,9 +1922,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         ? _validateTcpTargets(tcpTargets)
         : null;
     if (tcpError != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(tcpError)));
+      await showSettingsErrorDialog(context, tcpError);
       return false;
     }
     _tcpTargets.text = tcpTargets.join('\n');
@@ -1950,8 +1948,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       mqttChannel: '1',
     );
 
-    unawaited(_applySettingsSafely(updated));
-    return true;
+    return _applySettingsSafely(updated);
   }
 
   Future<void> _openApiKeysSettings() {
@@ -1966,8 +1963,8 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
           return;
         }
         if (_picPlcEnabled && _picPlcPort.text.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.picPlcPortRequired)),
+          unawaited(
+            showSettingsErrorDialog(context, context.l10n.picPlcPortRequired),
           );
           return;
         }
@@ -1996,13 +1993,12 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     );
   }
 
-  bool _applyApiKeysSettings() {
+  Future<bool> _applyApiKeysSettings() {
     final AppSettings updated = widget.initialSettings.copyWith(
       szentirasApiKey: _szentirasApiKey.text.trim(),
     );
 
-    unawaited(_applySettingsSafely(updated));
-    return true;
+    return _applySettingsSafely(updated);
   }
 
   Future<void> _openChordSettings() {
@@ -2394,7 +2390,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     );
   }
 
-  bool _applyExternalCommandSettings() {
+  Future<bool> _applyExternalCommandSettings() {
     final AppSettings updated = widget.initialSettings.copyWith(
       externalCommandOnStart: _externalCommandOnStart.text.trim(),
       externalCommandOnExit: _externalCommandOnExit.text.trim(),
@@ -2402,8 +2398,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       externalCommandOnProjectionOff: _externalCommandOnProjectionOff.text
           .trim(),
     );
-    unawaited(_applySettingsSafely(updated));
-    return true;
+    return _applySettingsSafely(updated);
   }
 
   Future<void> _openSystemActions() {
@@ -2455,9 +2450,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       final bool hasPerm = await capture.hasPermission();
       if (!hasPerm) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.liveSubtitlesError)));
+          await showSettingsErrorDialog(context, l10n.liveSubtitlesError);
         }
         return;
       }
@@ -2510,6 +2503,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       );
     } catch (e) {
       debugPrint('[Settings] Failed to list mic devices: $e');
+      if (mounted) {
+        await showSettingsErrorDialog(context, l10n.liveSubtitlesError);
+      }
     } finally {
       await capture.dispose();
     }
@@ -3426,9 +3422,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.openDtxFolderTooltip)),
-      );
+      await showSettingsErrorDialog(context, context.l10n.openDtxFolderError);
       return;
     }
     final String docsPath = await PathHelper.getDocumentsDirectoryPath();
@@ -3443,9 +3437,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.openDtxFolderTooltip)),
-      );
+      await showSettingsErrorDialog(context, context.l10n.openDtxFolderError);
     }
   }
 
@@ -3496,73 +3488,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       title: context.l10n.settingsDesktopHotkeysTitle,
       builder: (BuildContext context, void Function(void Function()) setBoth) {
         final AppLocalizations l10n = context.l10n;
-        final List<MapEntry<String, String>> actions =
-            <MapEntry<String, String>>[
-              MapEntry<String, String>(
-                'prevSong',
-                l10n.settingsHotkeyActionPrevSong,
-              ),
-              MapEntry<String, String>(
-                'prevVerse',
-                l10n.settingsHotkeyActionPrevVerse,
-              ),
-              MapEntry<String, String>(
-                'toggleProjection',
-                l10n.settingsHotkeyActionToggleProjection,
-              ),
-              MapEntry<String, String>(
-                'nextVerse',
-                l10n.settingsHotkeyActionNextVerse,
-              ),
-              MapEntry<String, String>(
-                'nextSong',
-                l10n.settingsHotkeyActionNextSong,
-              ),
-              MapEntry<String, String>(
-                'prevOrderSet',
-                l10n.settingsHotkeyActionPrevOrderSet,
-              ),
-              MapEntry<String, String>(
-                'nextOrderSet',
-                l10n.settingsHotkeyActionNextOrderSet,
-              ),
-              MapEntry<String, String>(
-                'highlightPrev',
-                l10n.settingsHotkeyActionHighlightPrev,
-              ),
-              MapEntry<String, String>(
-                'highlightNext',
-                l10n.settingsHotkeyActionHighlightNext,
-              ),
-              MapEntry<String, String>(
-                'togglePhoto',
-                l10n.settingsHotkeyActionTogglePhoto,
-              ),
-              MapEntry<String, String>(
-                'toggleChords',
-                l10n.settingsHotkeyActionToggleChords,
-              ),
-              MapEntry<String, String>(
-                'toggleBackground',
-                l10n.settingsHotkeyActionToggleBackground,
-              ),
-              MapEntry<String, String>(
-                'toggleSheetMusic',
-                l10n.settingsHotkeyActionToggleSheetMusic,
-              ),
-              MapEntry<String, String>(
-                'homeBooks',
-                l10n.settingsHotkeyActionHomeBooks,
-              ),
-              MapEntry<String, String>(
-                'homeDialist',
-                l10n.settingsHotkeyActionHomeDialist,
-              ),
-              MapEntry<String, String>(
-                'homePresentation',
-                l10n.settingsHotkeyActionHomePresentation,
-              ),
-            ];
+        final actions = desktopHotkeyActionLabels(l10n).entries;
 
         return <Widget>[
           Text(
@@ -4495,42 +4421,51 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         ? _validateTcpTargets(tcpTargets)
         : null;
     if (tcpError != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(tcpError)));
+      await showSettingsErrorDialog(context, tcpError);
       return;
     }
     final int firstPort = localNetworkEnabled
         ? (_firstPortFromTargets(tcpTargets) ?? widget.initialSettings.port)
         : widget.initialSettings.port;
 
-    final Set<String> usedHotkeys = <String>{};
-    for (final String hotkey in _desktopActionHotkeys.values) {
-      if (usedHotkeys.contains(hotkey)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.settingsHotkeyConflict(hotkey))),
-        );
-        return;
-      }
-      usedHotkeys.add(hotkey);
-    }
-    for (final String hotkey in _desktopSongHotkeys.keys) {
-      if (usedHotkeys.contains(hotkey)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.settingsHotkeyConflict(hotkey))),
-        );
-        return;
-      }
-      usedHotkeys.add(hotkey);
-    }
-    for (final String hotkey in _desktopOrderSetHotkeys.keys) {
-      if (usedHotkeys.contains(hotkey)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.settingsHotkeyConflict(hotkey))),
-        );
-        return;
-      }
-      usedHotkeys.add(hotkey);
+    final conflicts = desktopHotkeyConflicts(
+      actionHotkeys: _desktopActionHotkeys,
+      songHotkeys: _desktopSongHotkeys,
+      orderSetHotkeys: _desktopOrderSetHotkeys,
+    );
+    if (conflicts.isNotEmpty) {
+      _ensureAvailableSongsLoaded();
+      final l10n = context.l10n;
+      final actionLabels = desktopHotkeyActionLabels(l10n);
+      final message = conflicts.entries
+          .map((entry) {
+            final assignments = entry.value
+                .map((command) {
+                  final (category, target) = switch (command.kind) {
+                    DesktopHotkeyKind.action => (
+                      l10n.settingsHotkeysActionsSectionTitle,
+                      actionLabels[command.value] ?? command.value,
+                    ),
+                    DesktopHotkeyKind.song => (
+                      l10n.songLabel,
+                      _songLabelForId(command.value),
+                    ),
+                    DesktopHotkeyKind.orderSet => (
+                      l10n.settingsOrderSetLabel,
+                      _orderSetLabelForId(command.value),
+                    ),
+                  };
+                  return l10n.settingsHotkeyConflictAssignment(
+                    category,
+                    target,
+                  );
+                })
+                .join('\n');
+            return '${l10n.settingsHotkeyConflict(entry.key)}\n$assignments';
+          })
+          .join('\n\n');
+      await showSettingsErrorDialog(context, message);
+      return;
     }
 
     final AppSettings updated = widget.initialSettings.copyWith(
@@ -4658,9 +4593,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         return false;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.statusCommandSendError('$error'))),
-      );
+      await showSettingsErrorDialog(context, context.l10n.settingsApplyError);
       return false;
     }
   }
@@ -4677,9 +4610,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       if (!mounted) {
         return false;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.statusCommandSendError('$error'))),
-      );
+      await showSettingsErrorDialog(context, context.l10n.settingsApplyError);
       return false;
     }
   }

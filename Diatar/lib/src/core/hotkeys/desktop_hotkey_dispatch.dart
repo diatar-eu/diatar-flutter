@@ -81,6 +81,37 @@ class DesktopHotkeyCommand {
   String toString() => 'DesktopHotkeyCommand(${kind.name}, $value)';
 }
 
+Map<String, List<DesktopHotkeyCommand>> desktopHotkeyConflicts({
+  required Map<String, String> actionHotkeys,
+  required Map<String, String> songHotkeys,
+  required Map<String, String> orderSetHotkeys,
+}) {
+  final bindings = <String, List<DesktopHotkeyCommand>>{};
+  void add(String combo, DesktopHotkeyCommand command) {
+    final normalized = normalizeDesktopHotkeyCombo(combo);
+    if (normalized.isEmpty || command.value.isEmpty) {
+      return;
+    }
+    (bindings[normalized] ??= <DesktopHotkeyCommand>[]).add(command);
+  }
+
+  for (final entry in actionHotkeys.entries) {
+    add(entry.value, DesktopHotkeyCommand(DesktopHotkeyKind.action, entry.key));
+  }
+  for (final entry in songHotkeys.entries) {
+    add(entry.key, DesktopHotkeyCommand(DesktopHotkeyKind.song, entry.value));
+  }
+  for (final entry in orderSetHotkeys.entries) {
+    add(
+      entry.key,
+      DesktopHotkeyCommand(DesktopHotkeyKind.orderSet, entry.value),
+    );
+  }
+  return Map.fromEntries(
+    bindings.entries.where((entry) => entry.value.length > 1),
+  );
+}
+
 /// Feloldja a lenyomott billentyűt a beállított gyorsbillentyű-térképek
 /// alapján.
 ///

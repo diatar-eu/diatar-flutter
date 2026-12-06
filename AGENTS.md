@@ -25,6 +25,11 @@ subset that must never be missed.
   with `flutter gen-l10n` and never hand-edit or commit it.
 - Do not edit generated or vendored build output, and do not touch the native
   (C++/Swift) sides of the plugins in `patches/` unless asked.
+- Settings validation and apply errors must appear above the settings in a
+  modal dialog that stays open until the user acknowledges it with **OK**,
+  never in a transient snackbar. Preserve entered values and keep the affected
+  settings open. For hotkey conflicts, list all conflicting combinations and
+  their readable action, song or slideshow names.
 
 ## Verify before reporting
 

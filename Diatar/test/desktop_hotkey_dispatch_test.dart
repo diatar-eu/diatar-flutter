@@ -3,17 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 KeyDownEvent _down(LogicalKeyboardKey key) => KeyDownEvent(
-      physicalKey: PhysicalKeyboardKey.keyA,
-      logicalKey: key,
-      timeStamp: Duration.zero,
-    );
+  physicalKey: PhysicalKeyboardKey.keyA,
+  logicalKey: key,
+  timeStamp: Duration.zero,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const Map<String, String> actionHotkeys = <String, String>{
-    'nextVerse': 'F1',
-  };
+  const Map<String, String> actionHotkeys = <String, String>{'nextVerse': 'F1'};
   const Map<String, String> songHotkeys = <String, String>{
     'F2': 'konyv1.dtx::3',
   };
@@ -41,10 +39,7 @@ void main() {
         songHotkeys: songHotkeys,
         orderSetHotkeys: orderSetHotkeys,
       ),
-      const DesktopHotkeyCommand(
-        DesktopHotkeyKind.song,
-        'konyv1.dtx::3',
-      ),
+      const DesktopHotkeyCommand(DesktopHotkeyKind.song, 'konyv1.dtx::3'),
     );
   });
 
@@ -56,10 +51,7 @@ void main() {
         songHotkeys: songHotkeys,
         orderSetHotkeys: orderSetHotkeys,
       ),
-      const DesktopHotkeyCommand(
-        DesktopHotkeyKind.orderSet,
-        'order-set-7',
-      ),
+      const DesktopHotkeyCommand(DesktopHotkeyKind.orderSet, 'order-set-7'),
     );
   });
 
@@ -119,10 +111,7 @@ void main() {
       DesktopHotkeyKind.orderSet,
       'order-set-7',
     );
-    expect(
-      DesktopHotkeyCommand.fromMap(command.toMap()),
-      command,
-    );
+    expect(DesktopHotkeyCommand.fromMap(command.toMap()), command);
     expect(command.toMap(), <String, Object?>{
       'kind': 'orderSet',
       'value': 'order-set-7',
@@ -133,7 +122,10 @@ void main() {
     expect(DesktopHotkeyCommand.fromMap(null), isNull);
     expect(DesktopHotkeyCommand.fromMap('nextVerse'), isNull);
     expect(
-      DesktopHotkeyCommand.fromMap(<String, Object?>{'kind': 'nope', 'value': 'x'}),
+      DesktopHotkeyCommand.fromMap(<String, Object?>{
+        'kind': 'nope',
+        'value': 'x',
+      }),
       isNull,
     );
     expect(
@@ -148,4 +140,51 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'lists every conflicting binding using the dispatcher normalization',
+    () {
+      expect(
+        desktopHotkeyConflicts(
+          actionHotkeys: const <String, String>{
+            'prevSong': 'Page Up',
+            'nextSong': 'PageUp',
+            'toggleMusic': 'F5',
+            'songOrder': 'F6',
+            'toggleProjection': '',
+          },
+          songHotkeys: const <String, String>{
+            'PageUp': 'book.dtx::3',
+            'F5': 'book.dtx::4',
+            '': 'book.dtx::5',
+          },
+          orderSetHotkeys: const <String, String>{
+            'Page Up': 'set-1',
+            'F7': 'set-2',
+            ' ': 'set-3',
+          },
+        ),
+        <String, List<DesktopHotkeyCommand>>{
+          'PageUp': <DesktopHotkeyCommand>[
+            const DesktopHotkeyCommand(DesktopHotkeyKind.action, 'prevSong'),
+            const DesktopHotkeyCommand(DesktopHotkeyKind.action, 'nextSong'),
+            const DesktopHotkeyCommand(DesktopHotkeyKind.song, 'book.dtx::3'),
+            const DesktopHotkeyCommand(DesktopHotkeyKind.orderSet, 'set-1'),
+          ],
+          'F5': <DesktopHotkeyCommand>[
+            const DesktopHotkeyCommand(DesktopHotkeyKind.action, 'toggleMusic'),
+            const DesktopHotkeyCommand(DesktopHotkeyKind.song, 'book.dtx::4'),
+          ],
+        },
+      );
+      expect(
+        desktopHotkeyConflicts(
+          actionHotkeys: actionHotkeys,
+          songHotkeys: songHotkeys,
+          orderSetHotkeys: orderSetHotkeys,
+        ),
+        isEmpty,
+      );
+    },
+  );
 }

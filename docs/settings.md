@@ -2,6 +2,13 @@
 
 A beállítások a fő képernyő **Beállítások** gombjával nyithatók meg. Minden szekció egy-egy bottom sheet-ben jelenik meg.
 
+A beállítások ellenőrzésekor vagy alkalmazásakor észlelt hiba a beállítások
+fölött, külön hibaablakban jelenik meg. Az üzenet a **Rendben** gombbal
+zárható be; a beállítások és a beírt értékek megmaradnak, így a hiba
+javítható és a mentés újra megpróbálható. Ütköző gyorsbillentyűknél az
+ablak felsorolja az összes érintett billentyűkombinációt és a hozzájuk
+rendelt műveletek, énekek vagy diasorok nevét.
+
 ## Letöltések és a beállítások tárolása
 
 A **Beállítások → Énektárak letöltése** ablakban énektárak, kották és zenék
@@ -57,6 +64,20 @@ zenelejátszásnál, a háttérképkapcsoló beállított háttérképnél, az a
 elrejtése helyi asztali vetítő használatakor, a fényképnézet pedig betöltött
 versszakfénykép esetén jelenik meg. Az átmenetileg nem használható gombok
 kijelölése megmarad, és a feltételek teljesülésekor ismét megjelennek.
+
+## Gyorsbillentyűk
+
+A **Beállítások → Gyorsbillentyűk (asztali)** részben a **Zene ki/be**,
+az **Énekrend dia** és a **Vezérlő ablak elrejtése** művelethez is
+hozzárendelhető billentyűkombináció. Ezekhez alapértelmezésben nincs
+gyorsbillentyű megadva.
+
+A **Zene ki/be** a zenelejátszást kapcsolja, az **Énekrend dia** pedig az
+aktuális énekrendet vetíti ki; üres énekrendnél nem történik semmi.
+A **Vezérlő ablak elrejtése** helyi asztali vetítő használatakor elrejti
+a vezérlőablakot, ugyanannak a gyorsbillentyűnek az ismételt megnyomása
+pedig visszahozza. A gyorsbillentyűk a vetítőablakban is működnek,
+amikor a vezérlőablak rejtve van.
 
 ## Internet
 

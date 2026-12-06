@@ -1320,9 +1320,10 @@
   "settingsHotkeyActionToggleChords": "Akkordok ki/be",
   "settingsHotkeyActionToggleBackground": "Háttér ki/be",
   "settingsHotkeyActionToggleSheetMusic": "Kotta ki/be",
-  "settingsHotkeyActionHomeBooks": "Kötetek megjelenítése",
-  "settingsHotkeyActionHomeDialist": "Diasor megjelenítése",
-  "settingsHotkeyActionHomePresentation": "Vetítés megjelenítése",
+  "settingsHotkeyActionToggleMusic": "Zene ki/be",
+  "settingsHotkeyActionHomeBooks": "'Kötetek' képernyőmód",
+  "settingsHotkeyActionHomeDialist": "'Diasor' képernyőmód",
+  "settingsHotkeyActionHomePresentation": "'Vetítés' képernyőmód",
   "settingsDesktopOrderSetHotkeysTitle": "Diasor gyorsbillentyűk",
   "settingsOrderSetLabel": "Diasor",
   "settingsHotkeysNoOrderSets":
@@ -1335,6 +1336,16 @@
       "hotkey": {}
     }
   },
+  "settingsHotkeyConflictAssignment": "{category}: {target}",
+  "@settingsHotkeyConflictAssignment": {
+    "placeholders": {
+      "category": { "type": "String" },
+      "target": { "type": "String" }
+    }
+  },
+  "settingsErrorTitle": "Beállítási hiba",
+  "settingsApplyError": "Nem sikerült alkalmazni a beállításokat. Kérlek, próbáld újra.",
+  "openDtxFolderError": "Nem sikerült megnyitni az énektárak mappáját.",
   "settingsNoResults": "Nincs találat a keresésre.",
   "internetRelaySwitchTitle": "Internetes közvetítés",
   "localNetworkRelaySwitchTitle": "Helyi hálózat (TCP/IP)",

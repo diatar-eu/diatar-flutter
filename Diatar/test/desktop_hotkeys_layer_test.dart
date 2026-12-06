@@ -1,3 +1,4 @@
+import 'package:diatar_app/l10n/generated/app_localizations.dart';
 import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
 import 'package:diatar_app/src/ui/desktop_hotkeys_layer.dart';
 import 'package:diatar_common/diatar_common.dart';
@@ -5,8 +6,62 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _Controller extends DiatarMainController {
+  int musicToggles = 0;
+  final List<String> orderTitles = <String>[];
+
+  @override
+  Future<void> toggleMusicPlayback() async {
+    musicToggles++;
+  }
+
+  @override
+  Future<void> showSongOrder(String title) async => orderTitles.add(title);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final String language in <String>['hu', 'en', '']) {
+    testWidgets('dispatches music and localized song order ($language)', (
+      WidgetTester tester,
+    ) async {
+      tester.binding.platformDispatcher.localesTestValue = const <Locale>[
+        Locale('en'),
+      ];
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      final controller = _Controller()
+        ..settings = AppSettings(
+          appLanguage: language,
+          desktopActionHotkeys: const <String, String>{
+            'toggleMusic': 'F5',
+            'songOrder': 'F6',
+          },
+        );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopHotkeysLayer(
+            controller: controller,
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      for (final key in <LogicalKeyboardKey>[
+        LogicalKeyboardKey.f5,
+        LogicalKeyboardKey.f6,
+        LogicalKeyboardKey.f5,
+      ]) {
+        await tester.sendKeyDownEvent(key);
+        await tester.sendKeyUpEvent(key);
+      }
+
+      expect(controller.musicToggles, 2);
+      final l10n = await AppLocalizations.delegate.load(
+        Locale(language.isEmpty ? 'en' : language),
+      );
+      expect(controller.orderTitles, <String>[l10n.songOrder]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
 
   testWidgets('handles hotkeys after focus leaves the layer subtree', (
     WidgetTester tester,

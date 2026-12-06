@@ -1320,9 +1320,10 @@
   "settingsHotkeyActionToggleChords": "Toggle chords",
   "settingsHotkeyActionToggleBackground": "Toggle background",
   "settingsHotkeyActionToggleSheetMusic": "Toggle sheet music",
-  "settingsHotkeyActionHomeBooks": "Show books",
-  "settingsHotkeyActionHomeDialist": "Show slide list",
-  "settingsHotkeyActionHomePresentation": "Show presentation",
+  "settingsHotkeyActionToggleMusic": "Toggle music",
+  "settingsHotkeyActionHomeBooks": "'Books' screen mode",
+  "settingsHotkeyActionHomeDialist": "'Slide list' screen mode",
+  "settingsHotkeyActionHomePresentation": "'Presentation' screen mode",
   "settingsDesktopOrderSetHotkeysTitle": "Order set hotkeys",
   "settingsOrderSetLabel": "Order set",
   "settingsHotkeysNoOrderSets": "No order sets loaded, so assignment is not available.",
@@ -1334,6 +1335,16 @@
       "hotkey": {}
     }
   },
+  "settingsHotkeyConflictAssignment": "{category}: {target}",
+  "@settingsHotkeyConflictAssignment": {
+    "placeholders": {
+      "category": { "type": "String" },
+      "target": { "type": "String" }
+    }
+  },
+  "settingsErrorTitle": "Settings error",
+  "settingsApplyError": "Could not apply the settings. Please try again.",
+  "openDtxFolderError": "Could not open the songbook folder.",
   "settingsNoResults": "No results for the search.",
   "internetRelaySwitchTitle": "Internet relay",
   "localNetworkRelaySwitchTitle": "Local network (TCP/IP)",

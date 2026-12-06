@@ -9,8 +9,11 @@ import 'package:diatar_speech/diatar_speech.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show Locale, WidgetsBinding, basicLocaleListResolution;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../utils/path_helper.dart';
 import '../utils/file_system_provider.dart';
 import '../utils/browser_window_close.dart' as browser_window_close;
@@ -4957,6 +4960,28 @@ class DiatarMainController extends ChangeNotifier {
         break;
       case 'toggleSheetMusic':
         unawaited(toggleSheetMusicVisible());
+        break;
+      case 'toggleMusic':
+        unawaited(toggleMusicPlayback());
+        break;
+      case 'songOrder':
+        final List<Locale> configuredLocales = AppLocalizations.supportedLocales
+            .where(
+              (Locale locale) => locale.languageCode == settings.appLanguage,
+            )
+            .toList();
+        final Locale locale = basicLocaleListResolution(
+          configuredLocales.isEmpty
+              ? WidgetsBinding.instance.platformDispatcher.locales
+              : configuredLocales,
+          AppLocalizations.supportedLocales,
+        );
+        unawaited(showSongOrder(lookupAppLocalizations(locale).songOrder));
+        break;
+      case 'toggleControlWindow':
+        unawaited(
+          controlWindowHidden ? showControlWindow() : hideControlWindow(),
+        );
         break;
       case 'homeBooks':
         unawaited(_switchHomeMode(1, 0, books: true));
