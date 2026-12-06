@@ -46,6 +46,7 @@ class _DiatarAppState extends State<DiatarApp>
     }
     if (kIsWeb) {
       registerPageHideHandler(() {
+        unawaited(_controller.saveNavigationSession());
         unawaited(_controller.clearRetainedBestEffort());
       });
     }
@@ -112,6 +113,11 @@ class _DiatarAppState extends State<DiatarApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_enableImmersiveMode());
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_controller.saveNavigationSession());
     }
   }
 

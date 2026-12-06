@@ -53,6 +53,7 @@ import '../services/sender_callback_coordinator.dart';
 import '../services/sender_transport_coordinator.dart';
 import '../services/song_search_service.dart';
 import '../services/settings_store.dart';
+import '../services/navigation_session_store.dart';
 import '../services/secret_store.dart';
 import '../services/audio_service.dart';
 import '../services/tcp_sender_service.dart';
@@ -178,6 +179,11 @@ class DiatarMainController extends ChangeNotifier {
         labelService: _entryLabelService,
       );
   final SettingsStore _settingsStore = SettingsStore();
+  final NavigationSessionStore _navigationSessionStore =
+      NavigationSessionStore();
+  bool _navigationSessionReady = false;
+  NavigationSession? _lastQueuedNavigationSession;
+  Future<void> _navigationSessionSave = Future<void>.value();
   final DtxDownloadService _downloadService = DtxDownloadService();
   final DtzDownloadService _dtzDownloadService = DtzDownloadService();
   final DtzDownloadService _musicDownloadService = DtzDownloadService.music();
@@ -323,6 +329,7 @@ class DiatarMainController extends ChangeNotifier {
   int _projectedCustomCursor = -1;
   String? _lastImportedCustomOrderBaseName;
   bool _diaVirtualBookSelected = false;
+  String? _lastActiveOrderSetId;
   Map<String, int> _lastSongPerBook = <String, int>{};
   Map<String, int> _lastVersePerBook = <String, int>{};
   bool _startupDownloadDialogHandled = false;
@@ -455,7 +462,7 @@ class DiatarMainController extends ChangeNotifier {
   /// Visszamenőleges kompatibilitás: ha még nincs elmentett diasor-készlet,
   /// de létezik a régi egyetlen saját sorrend, azt átvezeti egyetlen
   /// diasorként.
-  Future<void> _loadCustomOrderSets() async {
+  Future<void> _loadCustomOrderSets({NavigationSession? session}) async {
     final ({List<StoredCustomOrderSet> sets, int activeIndex}) storedSets =
         await _orderStore.loadCustomOrderSets();
     if (storedSets.sets.isNotEmpty) {
@@ -479,16 +486,18 @@ class DiatarMainController extends ChangeNotifier {
         );
       }).toList();
       _activeOrderSetIndex = storedSets.activeIndex;
+      final int savedIndex = _customOrderSets.indexWhere(
+        (CustomOrderSet set) => set.id == session?.orderSetId,
+      );
+      if (savedIndex >= 0) {
+        _activeOrderSetIndex = savedIndex;
+      }
       final CustomOrderSet? active = _activeOrderSet;
       if (active != null) {
-        _customOrder = List<CustomOrderEntry>.from(active.entries);
-        _lastImportedCustomOrderBaseName = active.baseName;
-        _customOrderSourceType = active.sourceType;
-        customOrderActive = active.entries.isNotEmpty;
-        _diaVirtualBookSelected = true;
-        _customOrderCursor = active.entries.isEmpty
-            ? -1
-            : active.cursor.clamp(0, active.entries.length - 1);
+        _loadActiveSet(
+          _activeOrderSetIndex,
+          cursor: savedIndex >= 0 ? session?.orderCursor : null,
+        );
       } else {
         _customOrder = const <CustomOrderEntry>[];
         customOrderActive = false;
@@ -527,6 +536,20 @@ class DiatarMainController extends ChangeNotifier {
     _ensureCustomOrderSet();
   }
 
+  void _loadActiveSet(int index, {int? cursor}) {
+    _activeOrderSetIndex = index;
+    final CustomOrderSet set = _customOrderSets[index];
+    _customOrder = List<CustomOrderEntry>.from(set.entries);
+    _lastImportedCustomOrderBaseName = set.baseName;
+    _customOrderSourceType = set.sourceType;
+    customOrderActive = set.entries.isNotEmpty;
+    _diaVirtualBookSelected = true;
+    _customOrderCursor = set.entries.isEmpty
+        ? -1
+        : (cursor ?? set.cursor).clamp(0, set.entries.length - 1);
+    _projectedCustomCursor = -1;
+  }
+
   /// A jelenleg aktív diasor munkapéldányának (_customOrder) és a hozzá
   /// tartozó metaadatoknak a visszaírása a diasor-készletbe.
   void _persistActiveSetToSets() {
@@ -548,6 +571,7 @@ class DiatarMainController extends ChangeNotifier {
 
   /// Az összes diasor perzisztens mentése (azonnali írás a tárolóba).
   Future<void> _persistAllSets() async {
+    _persistActiveSetToSets();
     final List<StoredCustomOrderSet> stored = _customOrderSets
         .map(
           (CustomOrderSet s) => StoredCustomOrderSet(
@@ -589,18 +613,8 @@ class DiatarMainController extends ChangeNotifier {
     }
     _dismissSongOrderPreview();
     _persistActiveSetToSets();
-    _activeOrderSetIndex = index;
+    _loadActiveSet(index);
     _touchActiveCustomOrderSet();
-    final CustomOrderSet set = _customOrderSets[index];
-    _customOrder = List<CustomOrderEntry>.from(set.entries);
-    _lastImportedCustomOrderBaseName = set.baseName;
-    _customOrderSourceType = set.sourceType;
-    customOrderActive = set.entries.isNotEmpty;
-    _diaVirtualBookSelected = true;
-    _customOrderCursor = set.entries.isEmpty
-        ? -1
-        : set.cursor.clamp(0, set.entries.length - 1);
-    _projectedCustomCursor = -1;
     await _persistAllSets();
     if (customOrderActive) {
       _selectByCustomOrderCursor(_customOrderCursor, sync: false);
@@ -1198,7 +1212,6 @@ class DiatarMainController extends ChangeNotifier {
     _disabledSongbooks = await _orderStore.loadDisabled();
     _disabledDtzFiles = await _loadDisabledDtzFiles();
     _disabledMusicFiles = await _loadDisabledMusicFiles();
-    await _loadCustomOrderSets();
     globals = _projectionGlobalsPolicy.fromSettings(
       settings,
       projecting: showing,
@@ -1208,7 +1221,7 @@ class DiatarMainController extends ChangeNotifier {
     // A köteteket még a (hálózatfüggő) transport beállítása előtt betöltjük,
     // így a könyvtár azonnal használható akkor is, ha az MQTT/TCP kapcsolat
     // lassú vagy elérhetetlen.
-    await reloadBooks();
+    await restoreNavigationSession();
 
     _desktopProjectorBridge.onControlWindowRestored = () {
       if (_controlWindowHidden) {
@@ -1223,8 +1236,8 @@ class DiatarMainController extends ChangeNotifier {
     _configureSender();
     await _applyTransport();
     unawaited(_checkStartupContentUpdates());
-    await _tryAutoLoadTodayDia();
-    if (customOrderActive &&
+    if (diaVirtualBookSelected &&
+        customOrderActive &&
         _customOrderCursor >= 0 &&
         _customOrderCursor < _customOrder.length &&
         !_customOrder[_customOrderCursor].isSongEntry) {
@@ -1241,6 +1254,92 @@ class DiatarMainController extends ChangeNotifier {
       notifyListeners();
     }
     await _configurePicPlc();
+    _queueNavigationSessionSave();
+  }
+
+  Future<void> restoreNavigationSession() async {
+    final NavigationSession? session = await _navigationSessionStore.load();
+    await _loadCustomOrderSets(session: session);
+    if (session != null) {
+      settings = settings.copyWith(
+        homeViewMode: session.viewMode,
+        homeLayoutMode: session.layoutMode,
+      );
+    }
+    await reloadBooks();
+    if (session != null) {
+      _diaVirtualBookSelected =
+          session.orderSelected && _activeOrderSet != null;
+      customOrderActive = _diaVirtualBookSelected && _customOrder.isNotEmpty;
+      _projectedCustomCursor =
+          _diaVirtualBookSelected &&
+              _customOrderCursor >= 0 &&
+              _customOrderCursor < _customOrder.length &&
+              !_customOrder[_customOrderCursor].isSongEntry
+          ? _customOrderCursor
+          : -1;
+      if (!_diaVirtualBookSelected) {
+        final int index = books.indexWhere(
+          (DtxBook book) => book.fileName == session.bookFileName,
+        );
+        bookIndex = index < 0 ? 0 : index;
+        final List<DtxSong> songs = currentBook?.songs ?? const <DtxSong>[];
+        songIndex = songs.isEmpty
+            ? 0
+            : session.songIndex.clamp(0, songs.length - 1);
+        final List<DtxVerse> verses = currentSong?.verses ?? const <DtxVerse>[];
+        verseIndex = verses.isEmpty
+            ? 0
+            : session.verseIndex.clamp(0, verses.length - 1);
+        _projectedCustomCursor = -1;
+      }
+    } else {
+      await _tryAutoLoadTodayDia();
+    }
+    if (!_navigationSessionReady) {
+      _navigationSessionReady = true;
+      addListener(_queueNavigationSessionSave);
+    }
+    notifyListeners();
+  }
+
+  NavigationSession get _navigationSession => (
+    viewMode: settings.homeViewMode,
+    layoutMode: settings.homeLayoutMode,
+    bookFileName: currentBook?.fileName,
+    songIndex: songIndex,
+    verseIndex: verseIndex,
+    orderSetId: activeCustomOrderSetId,
+    orderCursor: _customOrderCursor,
+    orderSelected: diaVirtualBookSelected,
+  );
+
+  void _queueNavigationSessionSave() {
+    if (!_navigationSessionReady || loading) {
+      return;
+    }
+    final NavigationSession session = _navigationSession;
+    if (session == _lastQueuedNavigationSession) {
+      return;
+    }
+    _lastQueuedNavigationSession = session;
+    _navigationSessionSave = _navigationSessionSave
+        .then((_) => _navigationSessionStore.save(session))
+        .catchError((Object error, StackTrace stack) {
+          _lastQueuedNavigationSession = null;
+          debugPrint('Unable to save navigation session: $error');
+        });
+  }
+
+  Future<void> saveNavigationSession() async {
+    if (!_navigationSessionReady || loading) {
+      await _navigationSessionSave;
+      return;
+    }
+    _queueNavigationSessionSave();
+    await _navigationSessionSave;
+    await _navigationSessionStore.save(_navigationSession);
+    await _persistAllSets();
   }
 
   Future<void> markOnboardingSeen() async {
@@ -2800,6 +2899,12 @@ class DiatarMainController extends ChangeNotifier {
   }
 
   void selectDiaVirtualBook() {
+    if (_activeOrderSetIndex < 0 && _customOrderSets.isNotEmpty) {
+      final int lastIndex = _customOrderSets.indexWhere(
+        (CustomOrderSet set) => set.id == _lastActiveOrderSetId,
+      );
+      _loadActiveSet(lastIndex < 0 ? 0 : lastIndex);
+    }
     if (_customOrder.isEmpty) {
       _dismissSongOrderPreview();
       _diaVirtualBookSelected = true;
@@ -3246,11 +3351,13 @@ class DiatarMainController extends ChangeNotifier {
 
     if (sync) {
       _touchActiveCustomOrderSet();
-      unawaited(_persistAllSets());
     }
 
     if (!entry.isSongEntry) {
       _customOrderCursor = safe;
+      if (sync) {
+        unawaited(_persistAllSets());
+      }
       highPos = 0;
       _resetHighlightRenderState();
       _setStatus('statusCustomOrderSelected', <String, String>{
@@ -3280,6 +3387,9 @@ class DiatarMainController extends ChangeNotifier {
     highPos = 0;
     _resetHighlightRenderState();
     _customOrderCursor = safe;
+    if (sync) {
+      unawaited(_persistAllSets());
+    }
     _projectedCustomCursor = -1;
     _setStatus('statusCustomOrderSelected', <String, String>{
       'label': entry.label,
@@ -4433,6 +4543,7 @@ class DiatarMainController extends ChangeNotifier {
     _dismissSongOrderPreview();
     if (customOrderActive || diaVirtualBookSelected) {
       _persistActiveSetToSets();
+      _lastActiveOrderSetId = activeCustomOrderSetId;
       customOrderActive = false;
       _activeOrderSetIndex = -1;
     }
@@ -4984,10 +5095,10 @@ class DiatarMainController extends ChangeNotifier {
         );
         break;
       case 'homeBooks':
-        unawaited(_switchHomeMode(1, 0, books: true));
+        unawaited(_switchHomeMode(0, 0, books: true));
         break;
       case 'homeDialist':
-        unawaited(_switchHomeMode(0, 0, dialist: true));
+        unawaited(_switchHomeMode(1, 0, dialist: true));
         break;
       case 'homePresentation':
         unawaited(setHomeLayoutMode(1));
@@ -5843,6 +5954,7 @@ class DiatarMainController extends ChangeNotifier {
     if (settings.diaAutoSaveEnabled && autoSave != null) {
       await autoSave();
     }
+    await saveNavigationSession();
     await _runExternalCommand(settings.externalCommandOnExit);
     try {
       await _mqttSender.clearRetainedMessages();
@@ -5902,6 +6014,7 @@ class DiatarMainController extends ChangeNotifier {
 
   @override
   void dispose() {
+    removeListener(_queueNavigationSessionSave);
     _picPlcPollTimer?.cancel();
     for (final Timer? timer in _picPlcRepeatTimers) {
       timer?.cancel();
