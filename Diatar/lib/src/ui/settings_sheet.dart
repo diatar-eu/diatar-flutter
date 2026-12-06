@@ -1002,15 +1002,13 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   ///
   /// It is never pre-filled: the stored password is not handed to this sheet at
   /// all, so there is nothing here to read back. The field only means "type a
-  /// new password to replace the stored one", and the label underneath says
-  /// whether one is stored at all.
+  /// new password to replace the stored one".
   Widget _buildMqttPasswordField(
     BuildContext context,
     AppLocalizations l10n,
     void Function(void Function()) setBoth,
   ) {
-    final bool removalRequested = _mqttPasswordRemovalRequested;
-    final bool stored = _mqttPasswordStored && !removalRequested;
+    final bool stored = _mqttPasswordStored && !_mqttPasswordRemovalRequested;
     final bool pendingNew = _mqttPassword.text.isNotEmpty;
 
     return Column(
@@ -1027,33 +1025,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
                 : l10n.userFieldPassword,
             helperText: l10n.internetPasswordStoredHint,
           ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: <Widget>[
-            Icon(
-              removalRequested
-                  ? Icons.lock_open
-                  : stored
-                  ? Icons.lock
-                  : Icons.lock_outline,
-              size: 18,
-              color: removalRequested
-                  ? Theme.of(context).colorScheme.error
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                removalRequested
-                    ? l10n.internetPasswordRemoved
-                    : stored
-                    ? l10n.internetPasswordStored
-                    : l10n.internetPasswordNotStored,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
         ),
         if (stored && !pendingNew) ...<Widget>[
           const SizedBox(height: 4),
