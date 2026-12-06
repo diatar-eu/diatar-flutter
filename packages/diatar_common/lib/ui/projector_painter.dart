@@ -4927,13 +4927,13 @@ class ProjectorPainter extends CustomPainter {
     }
     _adjustTuplet(state, stems, xs, tips);
     void beam(double x1, double y1, double x2, double y2) {
-      for (double offset = 0; offset < beamThickness; offset++) {
-        canvas.drawLine(
-          Offset(x1, y1 + offset),
-          Offset(x2, y2 + offset),
-          paint,
-        );
-      }
+      final path = Path()
+        ..moveTo(x1, y1)
+        ..lineTo(x2, y2)
+        ..lineTo(x2, y2 + beamThickness)
+        ..lineTo(x1, y1 + beamThickness)
+        ..close();
+      canvas.drawPath(path, paint);
     }
 
     beam(

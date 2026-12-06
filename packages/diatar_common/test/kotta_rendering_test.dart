@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _NotationCanvas extends Fake implements Canvas {
   final List<({ui.Image image, Rect rect})> images = [];
   final List<({Offset start, Offset end, double width})> lines = [];
+  final List<({Path path, PaintingStyle style})> paths = [];
   final List<({Offset offset, double width})> paragraphs = [];
   final List<Object> operations = [];
 
@@ -31,7 +32,10 @@ class _NotationCanvas extends Fake implements Canvas {
   }
 
   @override
-  void drawPath(Path path, Paint paint) => operations.add(path);
+  void drawPath(Path path, Paint paint) {
+    paths.add((path: Path.from(path), style: paint.style));
+    operations.add(path);
+  }
 
   @override
   void drawParagraph(ui.Paragraph paragraph, Offset offset) {
@@ -217,11 +221,29 @@ void main() {
         rows,
         lineGap: (data['gap'] as num).toDouble(),
       );
-      final expected = data['operations'] as List<dynamic>;
-      expect(canvas.operations, hasLength(expected.length));
+      // Decoration geometry intentionally differs from the Android strokes.
+      // Keep comparing every glyph and staff line in these reference cases.
+      bool isGlyphOrStaff(Object? operation) =>
+          operation is (ui.Image, Rect) ||
+          operation is List<double> &&
+              operation[0] == 20 &&
+              operation[1] == operation[3];
+      final expected = (data['operations'] as List<dynamic>)
+          .cast<List<dynamic>>()
+          .where(
+            (op) =>
+                !changedDecoration ||
+                op.first == 'glyph' ||
+                op.first == 'line' && op[1] == 20 && op[2] == op[4],
+          )
+          .toList();
+      final actualOperations = canvas.operations
+          .where((op) => !changedDecoration || isGlyphOrStaff(op))
+          .toList();
+      expect(actualOperations, hasLength(expected.length));
       for (int i = 0; i < expected.length; i++) {
-        final operation = expected[i] as List<dynamic>;
-        final actual = canvas.operations[i];
+        final operation = expected[i];
+        final actual = actualOperations[i];
         final String reason = '${data['name']}, operation $i: $operation';
         switch (operation.first) {
           case 'glyph':
@@ -268,12 +290,6 @@ void main() {
           case 'line':
             expect(actual, isA<List<double>>(), reason: reason);
             final coords = actual as List<double>;
-            // Stems, beams and tuplets intentionally differ now; their geometry
-            // is covered below. Keep the original glyph and staff comparisons.
-            if (changedDecoration &&
-                !(operation[1] == 20 && operation[2] == operation[4])) {
-              continue;
-            }
             for (int j = 0; j < 4; j++) {
               expect(
                 coords[j],
@@ -326,6 +342,78 @@ void main() {
       }
     });
   }
+  test('beams are solid parallelograms with vertical ends', () {
+    for (final gap in [5.0, 10.5, 17.0]) {
+      for (final notes in ['2g2g', '2g3c', '3c2g', '2G2G', '2G3C', '3C2G']) {
+        for (final rhythm in ['8', '6']) {
+          final canvas = _NotationCanvas();
+          _painter([]).debugPaintKottaCommands(canvas, [
+            '[?r$rhythm$notes]?',
+          ], lineGap: gap);
+          expect(canvas.paths, hasLength(rhythm == '6' ? 2 : 1));
+          final stems = _stems(canvas).toList();
+          final left = stems.first.end;
+          // Thick stems have multiple recorded strokes.
+          final right = stems
+              .firstWhere((stem) => stem.start.dx > left.dx + gap)
+              .end;
+          final bool down = notes.contains('G') || notes.contains('C');
+          final double thickness = gap / 2;
+          for (int beam = 0; beam < canvas.paths.length; beam++) {
+            final drawing = canvas.paths[beam];
+            final double offset = down
+                ? -thickness - beam * thickness * 1.5
+                : beam * thickness * 1.5;
+            final metrics = drawing.path.computeMetrics().toList();
+            expect(drawing.style, PaintingStyle.fill);
+            expect(metrics, hasLength(1));
+            expect(metrics.single.isClosed, isTrue);
+            expect(drawing.path.getBounds().left, closeTo(left.dx, 0.001));
+            expect(drawing.path.getBounds().right, closeTo(right.dx, 0.001));
+            for (final t in [0.001, 0.25, 0.5, 0.75, 0.999]) {
+              final double x = left.dx + (right.dx - left.dx) * t;
+              final double top = left.dy + (right.dy - left.dy) * t + offset;
+              for (final depth in [0.01, 0.25, 0.5, 0.75, 0.99]) {
+                expect(
+                  drawing.path.contains(Offset(x, top + thickness * depth)),
+                  isTrue,
+                );
+              }
+              for (final depth in [-0.01, 1.01]) {
+                expect(
+                  drawing.path.contains(Offset(x, top + thickness * depth)),
+                  isFalse,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('sixteenth hooks are filled and keep their half-head length', () {
+    for (final pitch in ['2g', '2G']) {
+      for (final rhythms in ['68', '86']) {
+        final canvas = _commands(
+          '[?r${rhythms[0]}${pitch}r${rhythms[1]}$pitch]?',
+        );
+        expect(canvas.paths, hasLength(2));
+        final hook = canvas.paths.last;
+        final bounds = hook.path.getBounds();
+        expect(hook.style, PaintingStyle.fill);
+        // Bitmap bounds are rounded to whole pixels.
+        expect(
+          bounds.width,
+          closeTo(canvas.glyphs('hang4fej').first.width / 2, 0.5),
+        );
+        expect(bounds.height, closeTo(5, 0.001));
+        expect(hook.path.contains(bounds.center), isTrue);
+        expect(hook.path.computeMetrics().single.isClosed, isTrue);
+      }
+    }
+  });
+
   test(
     'beamed repeated notes have the same stem length as standalone notes',
     () {
