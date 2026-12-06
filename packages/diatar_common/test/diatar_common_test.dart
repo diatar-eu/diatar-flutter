@@ -572,6 +572,20 @@ void main() {
       isEmpty,
     );
   });
+  test(
+    'Android external display setting survives copy and map conversions',
+    () {
+      const AppSettings settings = AppSettings(
+        androidExternalDisplayEnabled: true,
+      );
+
+      expect(settings.copyWith().androidExternalDisplayEnabled, isTrue);
+      expect(
+        AppSettings.fromMap(settings.toMap()).androidExternalDisplayEnabled,
+        isTrue,
+      );
+    },
+  );
 
   test('state record preserves background image visibility', () {
     const ProjectionGlobals globals = ProjectionGlobals(

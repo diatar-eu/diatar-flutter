@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <algorithm>
 #include <optional>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "url_launcher_windows/url_launcher_windows.h"
 #include "window_manager/window_manager_plugin.h"
 #include "pic_plc_worker.h"
+#include "utils.h"
 
 namespace {
 
@@ -29,6 +31,102 @@ std::wstring Utf16FromUtf8(const std::string& utf8) {
   MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(),
                       static_cast<int>(utf8.size()), utf16.data(), length);
   return utf16;
+}
+
+bool SameDisplaySource(const DISPLAYCONFIG_PATH_INFO& first,
+                       const DISPLAYCONFIG_PATH_INFO& second) {
+  const auto& a = first.sourceInfo;
+  const auto& b = second.sourceInfo;
+  return a.id == b.id && a.adapterId.HighPart == b.adapterId.HighPart &&
+         a.adapterId.LowPart == b.adapterId.LowPart;
+}
+
+std::optional<flutter::EncodableList> GetMiracastDisplays() {
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    UINT32 path_count = 0;
+    UINT32 mode_count = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count,
+                                    &mode_count) != ERROR_SUCCESS) {
+      return std::nullopt;
+    }
+    if (path_count == 0 || mode_count == 0) {
+      return flutter::EncodableList{};
+    }
+
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(path_count);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(mode_count);
+    const LONG status = QueryDisplayConfig(
+        QDC_ONLY_ACTIVE_PATHS, &path_count, paths.data(), &mode_count,
+        modes.data(), nullptr);
+    if (status == ERROR_INSUFFICIENT_BUFFER) {
+      continue;
+    }
+    if (status != ERROR_SUCCESS) {
+      return std::nullopt;
+    }
+    paths.resize(path_count);
+
+    flutter::EncodableList displays;
+    for (const auto& path : paths) {
+      if (!path.targetInfo.targetAvailable) {
+        continue;
+      }
+
+      // A receiver can report its downstream plug as HDMI. The base
+      // technology still identifies the wireless hop as Miracast.
+      DISPLAYCONFIG_TARGET_BASE_TYPE base_type{};
+      base_type.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_BASE_TYPE;
+      base_type.header.size = sizeof(base_type);
+      base_type.header.adapterId = path.targetInfo.adapterId;
+      base_type.header.id = path.targetInfo.id;
+      const LONG base_status = DisplayConfigGetDeviceInfo(&base_type.header);
+      const auto technology = base_status == ERROR_SUCCESS
+                                  ? base_type.baseOutputTechnology
+                                  : path.targetInfo.outputTechnology;
+      if (technology != DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST) {
+        continue;
+      }
+
+      DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+      source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+      source.header.size = sizeof(source);
+      source.header.adapterId = path.sourceInfo.adapterId;
+      source.header.id = path.sourceInfo.id;
+      if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS) {
+        return std::nullopt;
+      }
+
+      DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+      target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+      target.header.size = sizeof(target);
+      target.header.adapterId = path.targetInfo.adapterId;
+      target.header.id = path.targetInfo.id;
+      if (DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
+        return std::nullopt;
+      }
+      std::string target_id = Utf8FromUtf16(target.monitorDevicePath);
+      if (target_id.empty()) {
+        target_id = std::to_string(path.targetInfo.adapterId.HighPart) + ":" +
+                    std::to_string(path.targetInfo.adapterId.LowPart) + ":" +
+                    std::to_string(path.targetInfo.id);
+      }
+
+      const auto same_source_count = std::count_if(
+          paths.begin(), paths.end(), [&](const auto& other) {
+            return SameDisplaySource(path, other);
+          });
+      const bool extended = paths.size() > 1 && same_source_count == 1;
+      displays.emplace_back(flutter::EncodableMap{
+          {flutter::EncodableValue("id"), flutter::EncodableValue(target_id)},
+          {flutter::EncodableValue("name"),
+           flutter::EncodableValue(Utf8FromUtf16(source.viewGdiDeviceName))},
+          {flutter::EncodableValue("extended"),
+           flutter::EncodableValue(extended)},
+      });
+    }
+    return displays;
+  }
+  return std::nullopt;
 }
 
 // Secondary window engines are short-lived during projector toggle/restart.
@@ -71,6 +169,7 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   RegisterSystemShutdownChannel();
   RegisterPicPlcChannel();
+  RegisterWirelessDisplayChannel();
   DesktopMultiWindowSetWindowCreatedCallback([](void *controller) {
     auto *flutter_view_controller =
         reinterpret_cast<flutter::FlutterViewController *>(controller);
@@ -191,6 +290,32 @@ void FlutterWindow::RegisterPicPlcChannel() {
       });
 }
 
+void FlutterWindow::RegisterWirelessDisplayChannel() {
+  wireless_display_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "diatar/windows_wireless_display",
+          &flutter::StandardMethodCodec::GetInstance());
+  wireless_display_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() == "getMiracastDisplays") {
+          const auto displays = GetMiracastDisplays();
+          if (displays) {
+            result->Success(flutter::EncodableValue(*displays));
+          } else {
+            result->Error("display-config-unavailable");
+          }
+        } else if (call.method_name() == "extendDesktop") {
+          const LONG status = SetDisplayConfig(
+              0, nullptr, 0, nullptr, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
+          result->Success(flutter::EncodableValue(status == ERROR_SUCCESS));
+        } else {
+          result->NotImplemented();
+        }
+      });
+}
+
 void FlutterWindow::RunSystemShutdownCommand() {
   if (system_shutdown_command_.empty()) {
     return;
@@ -214,6 +339,7 @@ void FlutterWindow::RunSystemShutdownCommand() {
 }
 
 void FlutterWindow::OnDestroy() {
+  wireless_display_channel_.reset();
   pic_plc_channel_.reset();
   pic_plc_worker_.reset();
   system_shutdown_channel_.reset();

@@ -29,6 +29,7 @@ class FlutterWindow : public Win32Window {
  private:
   void RegisterPicPlcChannel();
   void RegisterSystemShutdownChannel();
+  void RegisterWirelessDisplayChannel();
   void RunSystemShutdownCommand();
 
   // The project to run.
@@ -40,6 +41,8 @@ class FlutterWindow : public Win32Window {
       system_shutdown_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       pic_plc_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      wireless_display_channel_;
   std::unique_ptr<PicPlcWorker> pic_plc_worker_;
   std::wstring system_shutdown_command_;
   bool session_ending_ = false;
