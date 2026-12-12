@@ -99,7 +99,8 @@ A Miracast kezelése a **Beállítások** → **Vetítés** szakaszban érhető 
   milyen vetítési útvonalat és kijelzőket lát a Diatár.
 - **Windowson** a Miracasthoz külön, kiterjesztett asztal szükséges. Ha a Windows
   először tükrözést állít be, a Diatár megpróbál kiterjesztett módra váltani.
-  A vetítőablak a tévén jelenik meg, leválasztáskor pedig eltűnik. Ezekhez
+  A vetítőablak a tévé teljes felületén jelenik meg. A beállítások mentésekor
+  a tévén marad, a kijelző leválasztásakor pedig eltűnik. Ezekhez
   elegendő a rendszer eszközválasztójában csatlakoztatni vagy leválasztani a
   kijelzőt. Ha a kiterjesztés nem sikerül, a Windows kijelzőbeállításainál
   válaszd a **Kiterjesztés** módot.

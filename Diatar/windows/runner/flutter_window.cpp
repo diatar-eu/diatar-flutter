@@ -41,6 +41,34 @@ bool SameDisplaySource(const DISPLAYCONFIG_PATH_INFO& first,
          a.adapterId.LowPart == b.adapterId.LowPart;
 }
 
+struct MonitorSearch {
+  const wchar_t* device_name;
+  std::optional<RECT> bounds;
+};
+
+BOOL CALLBACK FindMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
+  auto& search = *reinterpret_cast<MonitorSearch*>(data);
+  MONITORINFOEXW info{};
+  info.cbSize = sizeof(info);
+  if (!GetMonitorInfoW(monitor, &info) ||
+      CompareStringOrdinal(info.szDevice, -1, search.device_name, -1, TRUE) !=
+          CSTR_EQUAL) {
+    return TRUE;
+  }
+  if (info.rcMonitor.right > info.rcMonitor.left &&
+      info.rcMonitor.bottom > info.rcMonitor.top) {
+    search.bounds = info.rcMonitor;
+  }
+  return FALSE;
+}
+
+std::optional<RECT> GetMonitorBounds(const wchar_t* device_name) {
+  MonitorSearch search{device_name, std::nullopt};
+  EnumDisplayMonitors(nullptr, nullptr, FindMonitor,
+                      reinterpret_cast<LPARAM>(&search));
+  return search.bounds;
+}
+
 std::optional<flutter::EncodableList> GetMiracastDisplays() {
   for (int attempt = 0; attempt < 3; ++attempt) {
     UINT32 path_count = 0;
@@ -116,10 +144,14 @@ std::optional<flutter::EncodableList> GetMiracastDisplays() {
             return SameDisplaySource(path, other);
           });
       const bool extended = paths.size() > 1 && same_source_count == 1;
+      // The display path can appear before its desktop monitor is ready.
+      const bool ready = extended && GetMonitorBounds(source.viewGdiDeviceName);
       displays.emplace_back(flutter::EncodableMap{
           {flutter::EncodableValue("id"), flutter::EncodableValue(target_id)},
           {flutter::EncodableValue("name"),
-           flutter::EncodableValue(Utf8FromUtf16(source.viewGdiDeviceName))},
+           ready ? flutter::EncodableValue(
+                       Utf8FromUtf16(source.viewGdiDeviceName))
+                 : flutter::EncodableValue()},
           {flutter::EncodableValue("extended"),
            flutter::EncodableValue(extended)},
       });
@@ -127,6 +159,58 @@ std::optional<flutter::EncodableList> GetMiracastDisplays() {
     return displays;
   }
   return std::nullopt;
+}
+
+bool PlaceMiracastProjector(HWND flutter_view, const std::string& display_name) {
+  const HWND window = GetAncestor(flutter_view, GA_ROOT);
+  if (!window) {
+    return false;
+  }
+  const auto display = Utf16FromUtf8(display_name);
+  const auto bounds = GetMonitorBounds(display.c_str());
+  if (!bounds) {
+    ShowWindow(window, SW_HIDE);
+    return false;
+  }
+
+  RECT current{};
+  if (GetWindowRect(window, &current) && EqualRect(&current, &*bounds) &&
+      IsWindowVisible(window) &&
+      (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+    return true;
+  }
+  // The already-frameless window covers the monitor in physical pixels.
+  // Leave native fullscreen and focus unchanged during settings updates.
+  return SetWindowPos(window, HWND_TOPMOST, bounds->left, bounds->top,
+                      bounds->right - bounds->left,
+                      bounds->bottom - bounds->top,
+                      SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW) != 0;
+}
+
+void RegisterWirelessProjectorChannel(
+    flutter::FlutterViewController* controller) {
+  const HWND flutter_view = controller->view()->GetNativeWindow();
+  flutter::MethodChannel<flutter::EncodableValue> channel(
+      controller->engine()->messenger(), "diatar/windows_wireless_projector",
+      &flutter::StandardMethodCodec::GetInstance());
+  channel.SetMethodCallHandler(
+      [flutter_view](const flutter::MethodCall<flutter::EncodableValue>& call,
+                     std::unique_ptr<
+                         flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() != "place") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* name = call.arguments()
+                               ? std::get_if<std::string>(call.arguments())
+                               : nullptr;
+        if (!name || name->empty()) {
+          result->Error("invalid-argument", "A display name is required.");
+          return;
+        }
+        result->Success(
+            flutter::EncodableValue(PlaceMiracastProjector(flutter_view, *name)));
+      });
 }
 
 // Secondary window engines are short-lived during projector toggle/restart.
@@ -175,6 +259,7 @@ bool FlutterWindow::OnCreate() {
         reinterpret_cast<flutter::FlutterViewController *>(controller);
     auto *registry = flutter_view_controller->engine();
     RegisterSecondaryWindowPlugins(registry);
+    RegisterWirelessProjectorChannel(flutter_view_controller);
   });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 

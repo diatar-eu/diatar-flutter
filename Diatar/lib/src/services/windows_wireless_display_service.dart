@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:screen_retriever/screen_retriever.dart';
 
 class WindowsMiracastDisplay {
   const WindowsMiracastDisplay({
@@ -234,23 +233,16 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     final List<Object?>? raw = await _channel.invokeListMethod<Object?>(
       'getMiracastDisplays',
     );
-    final List<Display> desktopOutputs = raw == null || raw.isEmpty
-        ? <Display>[]
-        : await screenRetriever.getAllDisplays();
-    final Set<String?> desktopNames = desktopOutputs
-        .map((display) => display.name)
-        .toSet();
     return (raw ?? const <Object?>[]).map((Object? item) {
       final Map<Object?, Object?> display = item as Map<Object?, Object?>;
       final String id = display['id'] as String;
-      final String name = display['name'] as String;
-      if (id.isEmpty || name.isEmpty) {
+      final String? name = display['name'] as String?;
+      if (id.isEmpty || name?.isEmpty == true) {
         throw const FormatException('Missing Windows display identity');
       }
       return WindowsMiracastDisplay(
         id: id,
-        // Windows may publish the topology before Flutter can enumerate it.
-        name: desktopNames.contains(name) ? name : null,
+        name: name,
         extended: display['extended'] as bool,
       );
     }).toList();

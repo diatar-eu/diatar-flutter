@@ -274,9 +274,7 @@ class DesktopProjectorBridge {
       await _adoptExistingProjectorWindow();
       await _ensureProjectorWindow();
       await _invoke('settings', settings.toMap(), cache: () {});
-      if (_wirelessDisplayName != null) {
-        await _relocateProjector();
-      }
+      await _relocateProjector();
       unawaited(_retryReplayPending());
     } else {
       // Az `_enabled` jelzőt azonnal lekapcsoljuk, hogy bármely közben futó
@@ -309,7 +307,10 @@ class DesktopProjectorBridge {
 
   Future<Map<String, Object?>> _relocationPayload() async => <String, Object?>{
     'monitor': _lastSettings.desktopProjectorMonitor,
-    'mainMonitor': await _currentDisplayIndex(),
+    // A Miracast window targets an exact Windows monitor by device name.
+    'mainMonitor': _wirelessDisplayName == null
+        ? await _currentDisplayIndex()
+        : -1,
     'wirelessDisplayName': _wirelessDisplayName,
     'linuxShareTitle': _linuxShareTitle,
   };
@@ -813,7 +814,9 @@ class DesktopProjectorBridge {
     }
     _starting = true;
     try {
-      final int mainMonitor = await _currentDisplayIndex();
+      final int mainMonitor = _wirelessDisplayName == null
+          ? await _currentDisplayIndex()
+          : -1;
       _windowController = await WindowController.create(
         WindowConfiguration(
           hiddenAtLaunch: true,

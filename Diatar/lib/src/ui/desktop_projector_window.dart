@@ -26,6 +26,9 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     with WindowListener {
   static const String _channelName = 'diatar/desktop_projector';
   static const String _controlChannelName = 'diatar/desktop_projector_control';
+  static const MethodChannel _windowsWirelessProjector = MethodChannel(
+    'diatar/windows_wireless_projector',
+  );
 
   final WindowMethodChannel _channel = const WindowMethodChannel(
     _channelName,
@@ -39,12 +42,13 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     mode: ChannelMode.unidirectional,
   );
   final DesktopProjectorController _controller = DesktopProjectorController();
-  WindowController? _currentWindowController;
   int _mainMonitor = -1;
   bool _windowReady = false;
   String? _wirelessDisplayName;
   String? _linuxShareTitle;
   bool _shareWindowReady = false;
+  bool _placementSuspended = false;
+  Future<void>? _placementTransition;
   int _placementGeneration = 0;
 
   @override
@@ -87,7 +91,6 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
   Future<void> _bootstrap() async {
     final WindowController windowController =
         await WindowController.fromCurrentEngine();
-    _currentWindowController = windowController;
     final Map<String, dynamic> args = _decodeArguments(
       windowController.arguments,
     );
@@ -124,16 +127,14 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
         skipTaskbar: useSkipTaskbar,
         windowButtonVisibility: false,
       ),
-      () async {
-        await windowManager.setAsFrameless();
-        if (useSkipTaskbar) {
-          await windowManager.setSkipTaskbar(true);
-        }
-        await windowManager.setPreventClose(true);
-        await _applyWindowPlacement(requestedMonitor);
-        _windowReady = true;
-      },
     );
+    await windowManager.setAsFrameless();
+    if (useSkipTaskbar) {
+      await windowManager.setSkipTaskbar(true);
+    }
+    await windowManager.setPreventClose(true);
+    _windowReady = true;
+    await _applyWindowPlacement(_controller.monitor);
     // A vezérlőcsatorna egyirányú: azt a főablak regisztrálja, a vetítőablak
     // csak hív rajta. Jelezzük a vezérlőnek, hogy az adatcsatorna készen áll,
     // és elküldheti a függőben lévő állapotot.
@@ -161,6 +162,7 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     }
 
     if (call.method == 'suspend_placement') {
+      _placementSuspended = true;
       _placementGeneration++;
       _shareWindowReady = false;
       await windowManager.hide();
@@ -168,6 +170,7 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     }
 
     if (call.method == 'relocate') {
+      _placementSuspended = false;
       final Map<String, dynamic> payload = Map<String, dynamic>.from(
         call.arguments as Map,
       );
@@ -227,12 +230,47 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
     return result;
   }
 
-  Future<void> _applyWindowPlacement(int requestedMonitor) async {
-    if (!_windowReady && _currentWindowController == null) {
-      return;
+  Future<void> _applyWindowPlacement(int requestedMonitor) {
+    if (!_windowReady || _placementSuspended) {
+      return Future<void>.value();
     }
     final int generation = ++_placementGeneration;
+    final Future<void> pending = _placementTransition ?? Future<void>.value();
+    late final Future<void> transition;
+    transition = pending
+        .then((_) => _placeWindow(requestedMonitor, generation))
+        .whenComplete(() {
+          if (identical(_placementTransition, transition)) {
+            _placementTransition = null;
+          }
+        });
+    _placementTransition = transition;
+    return transition;
+  }
+
+  Future<void> _placeWindow(int requestedMonitor, int generation) async {
+    if (!_isCurrentPlacement(generation)) {
+      return;
+    }
     try {
+      final String? wirelessDisplayName = _wirelessDisplayName;
+      if (Platform.isWindows && wirelessDisplayName != null) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+          final bool? placed = await _windowsWirelessProjector
+              .invokeMethod<bool>('place', wirelessDisplayName);
+          if (placed == true || !_isCurrentPlacement(generation)) {
+            return;
+          }
+          if (attempt < 2) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            if (!_isCurrentPlacement(generation)) {
+              return;
+            }
+          }
+        }
+        return;
+      }
+
       final String? shareTitle = _linuxShareTitle;
       if (shareTitle != null) {
         if (!_shareWindowReady) {
@@ -254,17 +292,10 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
             b.visiblePosition?.dx ?? 0,
           ),
         );
-      final String? wirelessDisplayName = _wirelessDisplayName;
-      final int targetIndex = wirelessDisplayName == null
-          ? (requestedMonitor >= 0 && requestedMonitor < sorted.length
-                ? requestedMonitor
-                : sorted.length - 1)
-          : sorted.indexWhere((display) => display.name == wirelessDisplayName);
-      if (targetIndex < 0) {
-        // Never fall back to the control display if the Miracast output vanished.
-        await windowManager.hide();
-        return;
-      }
+      final int targetIndex =
+          requestedMonitor >= 0 && requestedMonitor < sorted.length
+          ? requestedMonitor
+          : sorted.length - 1;
       final Display target = sorted[targetIndex];
       final ui.Offset position = target.visiblePosition ?? ui.Offset.zero;
       final ui.Rect displayRect = position & target.size;
@@ -299,6 +330,9 @@ class _DesktopProjectorWindowState extends State<DesktopProjectorWindow>
       // Nem kritikus: következő settings/relocate ciklus újrapróbálja.
     }
   }
+
+  bool _isCurrentPlacement(int generation) =>
+      mounted && !_shuttingDown && generation == _placementGeneration;
 
   Future<void> _showShareWindow(String title, int generation) async {
     final Display primary = await screenRetriever.getPrimaryDisplay();

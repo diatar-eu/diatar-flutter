@@ -1,4 +1,5 @@
 import 'package:diatar_app/src/services/windows_wireless_display_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const Duration pollInterval = Duration(milliseconds: 500);
@@ -133,6 +134,42 @@ void main() {
     expect(service.projectionDisplayName, isNull);
     expect(service.disconnecting, isFalse);
     service.stopWatching();
+  });
+
+  testWidgets('uses the native monitor result when Windows topology settles', (
+    tester,
+  ) async {
+    const channel = MethodChannel('diatar/windows_wireless_display');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final WindowsWirelessDisplayService windows =
+        WindowsWirelessDisplayService.instance;
+    addTearDown(() {
+      windows.stopWatching();
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    final List<String> methods = <String>[];
+    String? desktopName;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      methods.add(call.method);
+      return <Object?>[
+        <String, Object?>{'id': 'tv', 'name': desktopName, 'extended': true},
+      ];
+    });
+
+    // The target exists but its desktop monitor hasn't appeared yet.
+    expect(await windows.openPicker(), isTrue);
+    await tester.pump();
+    expect(windows.projectionDisplayName, isNull);
+    expect(windows.connecting, isTrue);
+
+    desktopName = tv.name;
+    await tester.pump(pollInterval);
+    expect(methods, List<String>.filled(3, 'getMiracastDisplays'));
+    expect(windows.projectionDisplayName, tv.name);
+    expect(windows.connecting, isFalse);
+    windows.stopWatching();
   });
 
   testWidgets('a failed picker returns to idle', (tester) async {
