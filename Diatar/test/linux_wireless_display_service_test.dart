@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dbus/dbus.dart';
@@ -27,12 +28,16 @@ final target = LinuxMiracastTarget(
 class TestProcess extends Fake implements Process {
   final Completer<int> result = Completer<int>();
   bool wasKilled = false;
+  final StreamController<List<int>>? _output;
+
+  TestProcess({StreamController<List<int>>? output}) : _output = output;
 
   @override
   Future<int> get exitCode => result.future;
 
   @override
-  Stream<List<int>> get stdout => const Stream<List<int>>.empty();
+  Stream<List<int>> get stdout =>
+      _output?.stream ?? const Stream<List<int>>.empty();
 
   @override
   Stream<List<int>> get stderr => const Stream<List<int>>.empty();
@@ -48,6 +53,27 @@ class TestProcess extends Fake implements Process {
 }
 
 void main() {
+  test('reports streaming only after the receiver starts playback', () async {
+    final output = StreamController<List<int>>();
+    final process = TestProcess(output: output);
+    final service = LinuxWirelessDisplayService.test(
+      start: (_) async => process,
+    );
+    service.prepareProjector = (_) async {};
+    final session = service.connect(target, 'Display');
+    await Future<void>.delayed(Duration.zero);
+    expect(service.sessionRequested, isTrue);
+    expect(service.streaming, isFalse);
+    output.add(utf8.encode('Got play request from client\n'));
+    await Future<void>.delayed(Duration.zero);
+    expect(service.streaming, isTrue);
+    final disconnect = service.disconnect();
+    await output.close();
+    await disconnect;
+    await session;
+    expect(service.streaming, isFalse);
+  });
+
   test('accepts available primary and dual-role video receivers', () {
     expect(isAvailableMiracastVideoSink(deviceInfo(0x0011)), isTrue);
     expect(isAvailableMiracastVideoSink(deviceInfo(0x0013)), isTrue);

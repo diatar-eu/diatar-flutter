@@ -60,6 +60,20 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
   bool _extendRequested = false;
   int _session = 0;
 
+  bool _failed = false;
+  bool get failed => _failed;
+  String? get selectedTargetId => _selectedTargetId;
+
+  void watchRemembered(String id) {
+    stopWatching();
+    _selectedTargetId = id;
+    _extendRequested = false;
+    _connecting = true;
+    _remainingPolls = _pickerPollLimit;
+    _watch();
+    notifyListeners();
+  }
+
   bool get connecting => _connecting;
   bool get disconnecting => _disconnecting;
   String? get projectionDisplayName => _projectionDisplayName;
@@ -70,6 +84,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     }
     final int session = _session;
     _connecting = true;
+    _failed = false;
     notifyListeners();
     try {
       final List<WindowsMiracastDisplay> before = await _readDisplays();
@@ -95,6 +110,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     }
     if (session == _session) {
       _connecting = false;
+      _failed = true;
       notifyListeners();
     }
     return false;
@@ -106,6 +122,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     }
     final int session = _session;
     _disconnecting = true;
+    _failed = false;
     notifyListeners();
     try {
       if (await _openPicker() && session == _session) {
@@ -118,6 +135,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     }
     if (session == _session) {
       _disconnecting = false;
+      _failed = true;
       notifyListeners();
     }
     return false;
@@ -142,6 +160,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     final int session = _session;
     final bool wasConnecting = _connecting;
     final bool wasDisconnecting = _disconnecting;
+    final bool wasFailed = _failed;
     final String? previousName = _projectionDisplayName;
     try {
       final List<WindowsMiracastDisplay> displays = await _readDisplays();
@@ -167,6 +186,19 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
       _projectionDisplayName = selected != null && selected.extended
           ? selected.name
           : null;
+      if (_projectionDisplayName != null &&
+          previousName == null &&
+          !_disconnecting) {
+        _failed = false;
+      }
+      if (previousName != null &&
+          _projectionDisplayName == null &&
+          !_disconnecting &&
+          !_resolvePicker) {
+        _connecting = true;
+        _remainingPolls = _pickerPollLimit;
+        _extendRequested = false;
+      }
       if (_remainingPolls > 0 &&
           _connecting &&
           !_resolvePicker &&
@@ -175,6 +207,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
         _remainingPolls = 0;
       }
       if (_remainingPolls > 0 && _disconnecting && selected == null) {
+        _selectedTargetId = null;
         _disconnecting = false;
         _remainingPolls = 0;
       }
@@ -194,6 +227,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
       _refreshing = false;
       if (session == _session) {
         if (_remainingPolls > 0 && --_remainingPolls == 0) {
+          _failed = _connecting || _disconnecting;
           _connecting = false;
           _disconnecting = false;
           _resolvePicker = false;
@@ -204,6 +238,7 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
         }
         if (wasConnecting != _connecting ||
             wasDisconnecting != _disconnecting ||
+            wasFailed != _failed ||
             previousName != _projectionDisplayName) {
           notifyListeners();
         }
@@ -221,6 +256,8 @@ class WindowsWirelessDisplayService extends ChangeNotifier {
     _connecting = false;
     _disconnecting = false;
     _resolvePicker = false;
+    _failed = false;
+    notifyListeners();
   }
 
   @override

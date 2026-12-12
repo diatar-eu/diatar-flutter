@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -126,26 +125,6 @@ class AndroidExternalDisplayService extends ChangeNotifier {
     }
   }
 
-  Future<bool> copyDiagnostics() async {
-    if (!_isAndroid) return false;
-    try {
-      final Map<String, Object?>? diagnostics = await _methods
-          .invokeMapMethod<String, Object?>(
-            'getPresentationDisplayDiagnostics',
-          );
-      if (diagnostics == null) return false;
-      final String text = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(diagnostics);
-      await Clipboard.setData(ClipboardData(text: text));
-      return true;
-    } on PlatformException {
-      return false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
-
   Future<bool> disconnectWirelessDisplay() async {
     if (!_isAndroid) return false;
     try {
@@ -157,7 +136,7 @@ class AndroidExternalDisplayService extends ChangeNotifier {
     // Verify the actual display state instead of trusting the request alone.
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     await refresh();
-    return !hasCompatibleDisplay;
+    return _lastError == null && _displays.isEmpty;
   }
 
   void _handleDisplayPayload(Object? payload) {

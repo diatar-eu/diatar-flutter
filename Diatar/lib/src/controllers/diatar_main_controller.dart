@@ -42,6 +42,7 @@ import '../services/mqtt_sender_service.dart';
 import '../services/desktop_projector_bridge.dart';
 import '../services/linux_wireless_display_service.dart';
 import '../services/windows_wireless_display_service.dart';
+import '../services/miracast_session.dart';
 import '../services/external_command_service.dart';
 import '../services/system_shutdown_command_service.dart';
 import '../services/dtx_download_service.dart';
@@ -1250,6 +1251,23 @@ class DiatarMainController extends ChangeNotifier {
     } else {
       await _syncCurrentDia(playSound: false);
     }
+    final Locale miracastLocale = basicLocaleListResolution(
+      settings.appLanguage.isEmpty || settings.appLanguage == 'system'
+          ? WidgetsBinding.instance.platformDispatcher.locales
+          : <Locale>[Locale(settings.appLanguage)],
+      AppLocalizations.supportedLocales,
+    );
+    unawaited(
+      MiracastSession.instance.initialize(
+        androidEnabled: settings.androidExternalDisplayEnabled,
+        applyAndroidEnabled: (enabled) => applySettings(
+          settings.copyWith(androidExternalDisplayEnabled: enabled),
+        ),
+        linuxTitle: lookupAppLocalizations(miracastLocale).linuxMiracastWindowTitle,
+      ).catchError((Object error) {
+        debugPrint('Miracast startup: $error');
+      }),
+    );
     final bool hasSeen = await _settingsStore.hasSeenOnboarding();
     if (!hasSeen) {
       pendingOnboarding = true;
@@ -1675,6 +1693,9 @@ class DiatarMainController extends ChangeNotifier {
       }
     } catch (error) {
       if (_watchingWindowsWirelessDisplay) {
+        if (displayName != null && displayName == _windowsWirelessDisplayName) {
+          MiracastSession.instance.windowsPlacementFailed();
+        }
         _setStatus('statusCommandSendError', <String, String>{
           'error': '$error',
         });
@@ -1696,6 +1717,12 @@ class DiatarMainController extends ChangeNotifier {
     final bool transportChanged = _transportSettingsPolicy
         .transportSettingsChanged(previousSettings, newSettings);
     settings = newSettings;
+    final miracast = MiracastSession.instance;
+    if (previousSettings.desktopProjectorEnabled &&
+        !settings.desktopProjectorEnabled &&
+        miracast.usesDesktopProjector) {
+      await miracast.setEnabled(false);
+    }
     lastBlankPath = settings.blankPicPath;
     final bool cameraSourceChanged =
         _resolveCameraSourceKey(previousSettings) != cameraSourceKey;

@@ -106,6 +106,25 @@ void main() {
     service.stopWatching();
   });
 
+  testWidgets('restores only the remembered receiver after startup', (
+    tester,
+  ) async {
+    displays = <WindowsMiracastDisplay>[projector];
+    service.watchRemembered(tv.id);
+    for (int poll = 0; poll < 7; poll++) {
+      await tester.pump(pollInterval);
+    }
+    expect(service.failed, isTrue);
+    expect(service.projectionDisplayName, isNull);
+
+    displays = <WindowsMiracastDisplay>[projector, tv];
+    await tester.pump(pollInterval);
+    expect(service.projectionDisplayName, tv.name);
+    expect(service.failed, isFalse);
+    expect(pickerCalls, 0);
+    service.stopWatching();
+  });
+
   testWidgets('does not choose arbitrarily between two new receivers', (
     tester,
   ) async {

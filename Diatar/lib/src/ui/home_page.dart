@@ -23,6 +23,7 @@ import '../utils/custom_entry_labels.dart';
 import '../utils/file_system_provider.dart';
 import '../utils/friendly_path.dart';
 import 'settings_sheet.dart';
+import 'miracast_controls.dart';
 import 'custom_order_editor_sheet.dart';
 import 'merge_indicator.dart';
 import 'projection_controls.dart';
@@ -1522,6 +1523,7 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
           children: <Widget>[
             Expanded(child: _VerseDropdown(controller: controller)),
             const SizedBox(width: 8),
+            const MiracastStatusButton(),
             _buildProjectionDisplayButton(context),
           ],
         ),
@@ -5050,6 +5052,7 @@ class _DialistPanelState extends State<_DialistPanel> {
                 ),
               ),
             const SizedBox(height: 13),
+            const MiracastStatusButton(),
             widget.projectionDisplayButton,
           ],
         ),

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:diatar_app/src/services/android_external_display_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -21,39 +19,6 @@ void main() {
     messenger.setMockMethodCallHandler(displays, null);
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
     debugDefaultTargetPlatformOverride = null;
-  });
-
-  test('copies the display diagnostic snapshot as JSON', () async {
-    const snapshot = <String, Object?>{
-      'selectedRoute': <String, Object?>{'presentationDisplayId': null},
-      'presentationDisplayIds': <int>[],
-      'displays': <Object?>[
-        <String, Object?>{'id': 0, 'isValid': true},
-      ],
-    };
-    messenger.setMockMethodCallHandler(displays, (MethodCall call) async {
-      expect(call.method, 'getPresentationDisplayDiagnostics');
-      return snapshot;
-    });
-    MethodCall? clipboardCall;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (
-      MethodCall call,
-    ) async {
-      clipboardCall = call;
-      return null;
-    });
-
-    expect(await service.copyDiagnostics(), isTrue);
-    expect(clipboardCall?.method, 'Clipboard.setData');
-    expect(jsonDecode(clipboardCall!.arguments['text'] as String), snapshot);
-  });
-
-  test('reports an unavailable diagnostic snapshot', () async {
-    messenger.setMockMethodCallHandler(
-      displays,
-      (MethodCall call) async => null,
-    );
-    expect(await service.copyDiagnostics(), isFalse);
   });
 
   test(

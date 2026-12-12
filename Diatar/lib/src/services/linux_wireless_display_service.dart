@@ -79,6 +79,8 @@ class LinuxWirelessDisplayService extends ChangeNotifier {
   /// Configure this on the control engine. Null restores normal desktop mode.
   Future<void> Function(String?)? prepareProjector;
 
+  bool _streaming = false;
+  bool get streaming => _streaming;
   bool get sessionRequested => _session != null;
 
   Future<void> connect(LinuxMiracastTarget target, String windowTitle) {
@@ -89,11 +91,12 @@ class LinuxWirelessDisplayService extends ChangeNotifier {
     _stopRequested = false;
     // Defer work by a microtask so observers see the reserved session first.
     final Future<void> session =
-        Future<void>.microtask(() => _run(target, windowTitle))
-            .whenComplete(() {
-              _session = null;
-              notifyListeners();
-            });
+        Future<void>.microtask(() => _run(target, windowTitle)).whenComplete(
+          () {
+            _session = null;
+            notifyListeners();
+          },
+        );
     _session = session;
     notifyListeners();
     return session;
@@ -112,23 +115,37 @@ class LinuxWirelessDisplayService extends ChangeNotifier {
       }
       final Process process = await _start(target);
       _process = process;
-      unawaited(process.stdout.drain<void>());
-      unawaited(
-        process.stderr
-            .transform(const Utf8Decoder(allowMalformed: true))
-            .transform(const LineSplitter())
-            .forEach((line) => debugPrint('Miracast: $line')),
-      );
+      final output = <Future<void>>[
+        _readWorkerOutput(process.stdout),
+        _readWorkerOutput(process.stderr),
+      ];
       if (_stopRequested) {
         await _stopProcess(process);
       }
       final int code = await process.exitCode;
+      await Future.wait(output);
       if (!_stopRequested && code != 0) {
         throw StateError('Miracast worker exited with code $code');
       }
     } finally {
       _process = null;
+      _streaming = false;
       await prepare(null);
+    }
+  }
+
+  Future<void> _readWorkerOutput(Stream<List<int>> stream) async {
+    await for (final line
+        in stream
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .transform(const LineSplitter())) {
+      if (!_stopRequested &&
+          !_streaming &&
+          (line.contains('Got play request from client') ||
+              line.contains('ND_SINK_STATE_STREAMING'))) {
+        _streaming = true;
+        notifyListeners();
+      }
     }
   }
 
@@ -240,7 +257,11 @@ class LinuxWirelessDisplayService extends ChangeNotifier {
       if (current == null || current.address != selected.address) {
         throw StateError('Selected Miracast video sink is unavailable');
       }
-      return await Process.start(_worker, [current.workerUri.toString()]);
+      return await Process.start(
+        _worker,
+        [current.workerUri.toString()],
+        environment: {'G_MESSAGES_DEBUG': 'all'},
+      );
     } finally {
       await client.close();
     }

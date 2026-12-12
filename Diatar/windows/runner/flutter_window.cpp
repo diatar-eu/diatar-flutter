@@ -194,7 +194,7 @@ void RegisterWirelessProjectorChannel(
       controller->engine()->messenger(), "diatar/windows_wireless_projector",
       &flutter::StandardMethodCodec::GetInstance());
   channel.SetMethodCallHandler(
-      [flutter_view](const flutter::MethodCall<flutter::EncodableValue>& call,
+      [controller, flutter_view](const flutter::MethodCall<flutter::EncodableValue>& call,
                      std::unique_ptr<
                          flutter::MethodResult<flutter::EncodableValue>> result) {
         if (call.method_name() != "place") {
@@ -208,8 +208,12 @@ void RegisterWirelessProjectorChannel(
           result->Error("invalid-argument", "A display name is required.");
           return;
         }
-        result->Success(
-            flutter::EncodableValue(PlaceMiracastProjector(flutter_view, *name)));
+        const bool placed = PlaceMiracastProjector(flutter_view, *name);
+        if (placed) {
+          // A newly visible secondary surface may need an explicit frame.
+          controller->ForceRedraw();
+        }
+        result->Success(flutter::EncodableValue(placed));
       });
 }
 

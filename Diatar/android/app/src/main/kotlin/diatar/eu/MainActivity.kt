@@ -291,7 +291,6 @@ class MainActivity : FlutterActivity() {
 				"getPresentationDisplays" -> result.success(presentationDisplays())
 				"selectPresentationDisplay" ->
 					result.success(selectPresentationDisplay(call.argument<Int>("id")))
-				"getPresentationDisplayDiagnostics" -> result.success(presentationDisplayDiagnostics())
 				"openWirelessDisplaySettings" -> result.success(openWirelessDisplaySettings())
 				"disconnectWirelessDisplay" -> result.success(disconnectWirelessDisplay())
 				else -> result.notImplemented()
@@ -316,15 +315,14 @@ class MainActivity : FlutterActivity() {
 	private fun presentationDisplays(): List<Map<String, Any>> {
 		val target = presentationTarget() ?: return emptyList()
 		val display = target.display
-		val size = Point()
-		display.getRealSize(size)
+		val mode = display.mode
 		return listOf(
 			mapOf(
 				"id" to display.displayId,
 				"name" to display.name,
-				"width" to size.x,
-				"height" to size.y,
-				"refreshRate" to display.refreshRate.toDouble(),
+				"width" to mode.physicalWidth,
+				"height" to mode.physicalHeight,
+				"refreshRate" to mode.refreshRate.toDouble(),
 				"requiresSelection" to target.requiresSelection,
 			),
 		)
@@ -335,33 +333,6 @@ class MainActivity : FlutterActivity() {
 			externalDisplayEventSink?.success(presentationDisplays())
 		}
 	}
-
-	private fun presentationDisplayDiagnostics(): Map<String, Any?> = mapOf(
-		"selectedRoute" to displayRouter?.let { router ->
-			val route = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO)
-			mapOf(
-				"isDefault" to (route === router.defaultRoute),
-				"isInSystemCategory" to (route.category === router.defaultRoute.category),
-				"isEnabled" to route.isEnabled,
-				"supportedTypes" to route.supportedTypes,
-				"playbackType" to route.playbackType,
-				"presentationDisplayId" to route.presentationDisplay?.displayId,
-			)
-		},
-		"acceptedDisplayId" to selectedPresentationDisplay()?.displayId,
-		"offeredDisplayId" to presentationTarget()?.display?.displayId,
-		"presentationActive" to (projectorPresentation?.isShowing == true),
-		"presentationDisplayIds" to displayManager
-			?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).orEmpty().map { it.displayId },
-		"displays" to displayManager?.displays.orEmpty().map { display ->
-			mapOf(
-				"id" to display.displayId,
-				"isValid" to display.isValid,
-				"state" to display.state,
-				"flags" to display.flags,
-			)
-		},
-	)
 
 	private fun openWirelessDisplaySettings(): Boolean {
 		val intents = listOf(

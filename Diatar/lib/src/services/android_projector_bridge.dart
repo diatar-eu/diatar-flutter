@@ -34,6 +34,8 @@ class AndroidProjectorBridge {
   int _renderedRevision = 0;
   bool _rendering = false;
 
+  final ValueNotifier<bool> presentationActive = ValueNotifier<bool>(false);
+
   bool get isEnabled => _enabled;
 
   bool get _isAndroid =>
@@ -61,6 +63,7 @@ class AndroidProjectorBridge {
     _enabled = newEnabled;
     if (!newEnabled) {
       _presentationActive = false;
+      presentationActive.value = false;
       _displayWidth = 0;
       _displayHeight = 0;
       await _channel.invokeMethod<Object?>('hide');
@@ -117,10 +120,11 @@ class AndroidProjectorBridge {
   void _applyPresentationStatus(Object? value) {
     if (value is! Map) {
       _presentationActive = false;
+      presentationActive.value = false;
       return;
     }
     final Map<dynamic, dynamic> status = value;
-    _presentationActive = status['active'] == true;
+    _presentationActive = _enabled && status['active'] == true;
     final int width = (status['width'] as num?)?.toInt() ?? 0;
     final int height = (status['height'] as num?)?.toInt() ?? 0;
     // Presentation displays from phones can report dimensions in the phone's
@@ -131,6 +135,7 @@ class AndroidProjectorBridge {
       _displayWidth = 0;
       _displayHeight = 0;
     }
+    presentationActive.value = _presentationActive;
   }
 
   void _scheduleRender() {
@@ -148,17 +153,20 @@ class AndroidProjectorBridge {
       return;
     }
     _rendering = true;
+    int revision = _requestedRevision;
     try {
       while (_enabled &&
           _presentationActive &&
           _renderedRevision != _requestedRevision) {
-        final int revision = _requestedRevision;
+        revision = _requestedRevision;
         final ui.Size size = _renderSize();
         if (size.isEmpty) {
+          _renderedRevision = revision;
           return;
         }
         final Uint8List? bytes = await _renderPng(size);
         if (bytes == null) {
+          _renderedRevision = revision;
           return;
         }
         // Drop an obsolete frame instead of flashing stale content.
@@ -174,11 +182,13 @@ class AndroidProjectorBridge {
             false;
         if (!accepted) {
           _presentationActive = false;
+          presentationActive.value = false;
           return;
         }
         _renderedRevision = revision;
       }
     } catch (error, stackTrace) {
+      _renderedRevision = revision;
       debugPrint('Android projector frame failed: $error');
       debugPrintStack(stackTrace: stackTrace);
     } finally {
@@ -226,9 +236,7 @@ class AndroidProjectorBridge {
     if (data == null) {
       return null;
     }
-    return Uint8List.fromList(
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    );
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   Future<void> dispose() async {
@@ -238,8 +246,8 @@ class AndroidProjectorBridge {
             AndroidExternalDisplayService.instance;
         await displayService.refresh();
         if (displayService.hasCompatibleDisplay) {
-          final bool disconnected =
-              await displayService.disconnectWirelessDisplay();
+          final bool disconnected = await displayService
+              .disconnectWirelessDisplay();
           if (!disconnected) {
             await displayService.openWirelessDisplaySettings();
           }
