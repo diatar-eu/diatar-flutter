@@ -22,9 +22,9 @@ String? desktopHotkeyActionForCombo(
     return null;
   }
 
-  final String normalizedCombo = _normalizeStoredCombo(combo);
+  final String normalizedCombo = normalizeDesktopHotkeyCombo(combo);
   for (final MapEntry<String, String> entry in actionHotkeys.entries) {
-    if (_normalizeStoredCombo(entry.value) == normalizedCombo) {
+    if (normalizeDesktopHotkeyCombo(entry.value) == normalizedCombo) {
       return entry.key;
     }
   }
@@ -32,9 +32,9 @@ String? desktopHotkeyActionForCombo(
 }
 
 String? desktopHotkeyValueForCombo(String combo, Map<String, String> hotkeys) {
-  final String normalizedCombo = _normalizeStoredCombo(combo);
+  final String normalizedCombo = normalizeDesktopHotkeyCombo(combo);
   for (final MapEntry<String, String> entry in hotkeys.entries) {
-    if (_normalizeStoredCombo(entry.key) == normalizedCombo) {
+    if (normalizeDesktopHotkeyCombo(entry.key) == normalizedCombo) {
       return entry.value;
     }
   }
@@ -108,6 +108,6 @@ String _capitalize(String value) {
   return value[0].toUpperCase() + value.substring(1);
 }
 
-String _normalizeStoredCombo(String combo) {
+String normalizeDesktopHotkeyCombo(String combo) {
   return combo.replaceAll(RegExp(r'\s+'), '');
 }

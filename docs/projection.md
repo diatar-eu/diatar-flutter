@@ -79,6 +79,8 @@ fájlában pedig csak titkosítva, AES-256-GCM-mel jelenik meg. A mező mindig
 - **beírva** új jelszóra cseréli az elmentettet;
 - a **Jelszó eltávolítása** gomb törli az elmentettet.
 
+A jelszómező alatt nem jelenik meg külön lakatos állapotsor.
+
 Ha a gépen nincs elérhető biztonságos tár, a program ezt jelzi a beállításokban,
 és ilyenkor a jelszó titkosítva, de a beállítások fájlában marad — ilyenkor
 azt, aki hozzáfér a beállításokhoz, vissza tudja olvasni.

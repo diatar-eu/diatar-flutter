@@ -249,6 +249,77 @@ void main() {
     expect(controller.invoked, [ProjectionControlAction.kotta]);
   });
 
+  testWidgets('new hotkey actions can be assigned and saved independently', (
+    tester,
+  ) async {
+    AppSettings? saved;
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: DiatarSettingsSheet(
+            initialSettings: const AppSettings(tcpClientEnabled: false),
+            initialPicPlcConfiguration: const PicPlcConfiguration(),
+            onApply: (settings) async => saved = settings,
+            onApplyPicPlc: (_) async {},
+            onExitRequested: () {},
+            onReloadBooksRequested: () {},
+            onRemoteStopRequested: () {},
+            onRemoteShutdownRequested: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(l10n.settingsHotkeysTitle),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.settingsHotkeysTitle));
+    await tester.pumpAndSettle();
+
+    final labels = <String>[
+      l10n.settingsHotkeyActionToggleMusic,
+      l10n.songOrderSlide,
+      l10n.hideControlWindow,
+    ];
+    final keys = <LogicalKeyboardKey>[
+      LogicalKeyboardKey.f5,
+      LogicalKeyboardKey.f6,
+      LogicalKeyboardKey.f7,
+    ];
+    for (int i = 0; i < labels.length; i++) {
+      final row = find
+          .ancestor(of: find.text(labels[i]), matching: find.byType(Column))
+          .first;
+      final capture = find.descendant(
+        of: row,
+        matching: find.widgetWithText(FilledButton, l10n.settingsHotkeyCapture),
+      );
+      await tester.ensureVisible(capture);
+      await tester.tap(capture);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(keys[i]);
+      await tester.sendKeyUpEvent(keys[i]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsHotkeyConfirm));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.text(l10n.ok));
+    await tester.tap(find.text(l10n.ok));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(l10n.save));
+    await tester.tap(find.text(l10n.save));
+    await tester.pumpAndSettle();
+
+    expect(saved?.desktopActionHotkeys, <String, String>{
+      'toggleMusic': 'F5',
+      'songOrder': 'F6',
+      'toggleControlWindow': 'F7',
+    });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets(
     'control button submenu saves the independently selected actions',
     (tester) async {

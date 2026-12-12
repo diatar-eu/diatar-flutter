@@ -126,6 +126,11 @@ owner's too. Do not edit `version:` in either `pubspec.yaml` or touch
 
 ## Conventions
 
+- Settings validation and apply errors must appear above the settings in a
+  modal dialog that stays open until the user acknowledges it with **OK**,
+  never in a transient snackbar. Preserve entered values and keep the affected
+  settings open. For hotkey conflicts, list all conflicting combinations and
+  their readable action, song or slideshow names.
 - Tests live in `<app>/test/` and run without a device; the full suite takes
   seconds. New business logic in `src/core/**` or `src/services/**` should come
   with a test. Run `flutter test` and `flutter analyze` in each package you

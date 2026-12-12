@@ -165,6 +165,8 @@ Négy hang után új csoport kezdődik, az egyedül maradó hang zászlót kap.
 A nyolcadok egy, a tizenhatodok két gerendát kapnak; a nyolcadok mellett
 egyedül álló tizenhatod második gerendája a szomszédos nyolcadok felé
 nyúló rövid gerendatöredék.
+A gerendák és gerendatöredékek tömören kitöltött, vastag paralelogrammák,
+függőleges végekkel; ferde helyzetben is összefüggő felületet alkotnak.
 A szerkesztő a
 gerendakezdő `[?` kódot az első hang elé, a záró `]?` kódot az utolsó hang
 után helyezi, és eltávolítja a felesleges, ismétlődő gerendakódokat.

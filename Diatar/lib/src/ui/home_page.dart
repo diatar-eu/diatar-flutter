@@ -622,9 +622,6 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
               controller.settings.presentationControlsVisible;
         }
       });
-      if (stored == _HomeControlMode.dialist) {
-        controller.selectDiaVirtualBook();
-      }
     });
   }
 

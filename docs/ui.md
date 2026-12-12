@@ -4,6 +4,15 @@
 
 A főképernyő három módban működik, amelyeket a **módváltó** gombbal váltasz a jobb felső sarokban.
 
+A program megjegyzi az utolsó képernyőmódot (Kötetek, Diasor vagy Vetítés),
+a kiválasztott kötetet vagy diasort és az aktuális diát. Újraindításkor ugyanitt
+folytathatod a munkát. A Vetítés képernyő visszaállítása nem indítja el
+automatikusan a vetítést. Ha a korábbi kötet vagy dia már nem érhető el,
+a program a megmaradt tartalomból választ.
+
+Az aznapi, dátum alapján elnevezett diasor automatikus megnyitása csak akkor
+történik meg, ha még nincs visszaállítható előző munkamenet.
+
 ### Kötetek mód
 
 A bal oldalon található dropdown-okkal választhatsz:

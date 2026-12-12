@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
 import 'package:diatar_app/src/core/hotkeys/desktop_hotkey_dispatch.dart';
 import 'package:diatar_app/src/services/desktop_projector_bridge.dart';
 import 'package:diatar_app/src/ui/desktop_projector_input_layer.dart';
@@ -176,7 +177,10 @@ void main() {
       await bridge.updateSettings(
         const AppSettings(
           desktopProjectorEnabled: true,
-          desktopActionHotkeys: <String, String>{'nextVerse': 'Ctrl+Q'},
+          desktopActionHotkeys: <String, String>{
+            'nextVerse': 'Ctrl+Q',
+            'toggleControlWindow': 'F4',
+          },
           desktopSongHotkeys: <String, String>{'F2': 'book.dtx::3'},
           desktopOrderSetHotkeys: <String, String>{'F3': 'set-7'},
         ),
@@ -205,6 +209,27 @@ void main() {
       await _receiveControl('showControl');
       expect(windowCalls, <String>['isMinimized', 'restore', 'show', 'focus']);
       expect(restores, 1);
+
+      final controller = DiatarMainController();
+      bridge.onDesktopHotkeyCommand = controller.runDesktopHotkeyCommand;
+      windowCalls.clear();
+      await _receiveControl('keyEvent', <String, Object?>{
+        'type': 'down',
+        'combo': 'F4',
+      });
+      await tester.pumpAndSettle();
+      expect(controller.controlWindowHidden, isTrue);
+      expect(windowCalls, contains('minimize'));
+
+      windowCalls.clear();
+      await _receiveControl('keyEvent', <String, Object?>{
+        'type': 'down',
+        'combo': 'F4',
+      });
+      await tester.pumpAndSettle();
+      expect(controller.controlWindowHidden, isFalse);
+      expect(windowCalls, <String>['isMinimized', 'restore', 'show', 'focus']);
+      bridge.onDesktopHotkeyCommand = commands.add;
 
       await bridge.updateSettings(
         const AppSettings(desktopProjectorEnabled: false),
