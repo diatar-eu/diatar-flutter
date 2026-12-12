@@ -23,6 +23,9 @@ import '../l10n/l10n.dart';
 import '../services/mqtt_user_api_service.dart';
 import '../services/export_import_service.dart';
 import '../services/desktop_projector_bridge.dart';
+import '../services/windows_wireless_display_service.dart';
+import 'linux_miracast_settings.dart';
+import '../services/android_external_display_service.dart';
 import '../services/external_command_service.dart';
 import '../services/macos_file_panels.dart';
 import '../services/blank_image_storage.dart';
@@ -192,6 +195,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   late bool _projBoldText;
   late int _desktopProjectorMonitor;
   late bool _desktopProjectorEnabled;
+  late bool _androidExternalDisplayEnabled;
   late bool _showCameraView;
   late String? _cameraTarget;
   late bool _wolEnabled;
@@ -227,6 +231,10 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   String _appVersion = '-';
   String _buildNumber = '-';
   final ExportImportService _exportImportService = ExportImportService();
+  final AndroidExternalDisplayService _androidExternalDisplayService =
+      AndroidExternalDisplayService.instance;
+  final WindowsWirelessDisplayService _windowsWirelessDisplayService =
+      WindowsWirelessDisplayService.instance;
   bool _fileTransferRunning = false;
 
   String get _internetRelayUrl => webDiaVetitoUrl(_mqttUser.text);
@@ -308,6 +316,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     _projBoldText = s.projBoldText;
     _desktopProjectorMonitor = s.desktopProjectorMonitor;
     _desktopProjectorEnabled = s.desktopProjectorEnabled;
+    _androidExternalDisplayEnabled = s.androidExternalDisplayEnabled;
     _showCameraView = s.showCameraView;
     _cameraTarget = s.cameraTarget;
     _wolEnabled = s.wolEnabled;
@@ -345,6 +354,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_openInitialSectionIfNeeded());
     });
+    if (_isAndroidPlatform()) {
+      unawaited(_androidExternalDisplayService.initialize());
+    }
   }
 
   Future<void> _openInitialSectionIfNeeded() async {
@@ -3825,6 +3837,248 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         defaultTargetPlatform == TargetPlatform.linux;
   }
 
+  bool _isAndroidPlatform() {
+    return !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  }
+
+  bool _isWindowsPlatform() {
+    return !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  }
+
+  Widget _windowsWirelessDisplaySettings(AppLocalizations l10n) {
+    return AnimatedBuilder(
+      animation: _windowsWirelessDisplayService,
+      builder: (BuildContext context, Widget? child) {
+        final bool connecting = _windowsWirelessDisplayService.connecting;
+        final bool disconnecting = _windowsWirelessDisplayService.disconnecting;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const SizedBox(height: 8),
+            Text(
+              l10n.windowsWirelessDisplayHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: connecting
+                      ? null
+                      : () async {
+                          final bool opened =
+                              await _windowsWirelessDisplayService.openPicker();
+                          if (!opened && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n.windowsWirelessDisplayOpenFailed,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  icon: connecting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cast),
+                  label: Text(
+                    connecting
+                        ? l10n.windowsWirelessDisplayConnecting
+                        : l10n.windowsWirelessDisplayConnect,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: disconnecting
+                      ? null
+                      : () async {
+                          final bool opened =
+                              await _windowsWirelessDisplayService
+                                  .openDisconnectPanel();
+                          if (!opened && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n.windowsWirelessDisplayOpenFailed,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  icon: disconnecting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cast_connected),
+                  label: Text(
+                    disconnecting
+                        ? l10n.windowsWirelessDisplayDisconnecting
+                        : l10n.windowsWirelessDisplayDisconnect,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _androidExternalDisplaySettings(
+    AppLocalizations l10n,
+    void Function(void Function()) setBoth,
+  ) {
+    return AnimatedBuilder(
+      animation: _androidExternalDisplayService,
+      builder: (BuildContext context, Widget? child) {
+        final AndroidExternalDisplayService service =
+            _androidExternalDisplayService;
+        final AndroidPresentationDisplay? display = service.displays.isEmpty
+            ? null
+            : service.displays.first;
+        final bool requiresSelection = display?.requiresSelection == true;
+        final bool compatible = display != null && !requiresSelection;
+        final String status;
+        if (service.checking) {
+          status = l10n.androidExternalDisplayChecking;
+        } else if (service.lastError != null) {
+          status = l10n.androidExternalDisplayCheckFailed;
+        } else if (display == null) {
+          status = l10n.androidExternalDisplayUnavailable;
+        } else {
+          status = l10n.androidExternalDisplayAvailable(
+            display.name,
+            display.width,
+            display.height,
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Divider(height: 24),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: compatible && _androidExternalDisplayEnabled,
+              onChanged: display == null || service.checking
+                  ? null
+                  : (bool value) async {
+                      if (value && requiresSelection) {
+                        final bool selected = await service.selectDisplay(
+                          display.id,
+                        );
+                        if (!context.mounted) return;
+                        if (!selected) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l10n.androidExternalDisplaySelectionFailed,
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      setBoth(() => _androidExternalDisplayEnabled = value);
+                    },
+              title: Text(l10n.androidExternalDisplayEnabled),
+              subtitle: Text(status),
+            ),
+            Text(
+              requiresSelection
+                  ? l10n.androidExternalDisplaySelectHint
+                  : compatible
+                  ? l10n.androidExternalDisplayAvailableHint
+                  : l10n.androidExternalDisplayUnavailableHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final bool opened = await service
+                        .openWirelessDisplaySettings();
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n.androidExternalDisplaySettingsUnavailable,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.cast),
+                  label: Text(l10n.androidExternalDisplayOpenSettings),
+                ),
+                if (compatible)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final bool disconnected = await service
+                          .disconnectWirelessDisplay();
+                      if (disconnected || !context.mounted) {
+                        return;
+                      }
+                      final bool opened = await service
+                          .openWirelessDisplaySettings();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              opened
+                                  ? l10n.androidExternalDisplayDisconnectFallback
+                                  : l10n.androidExternalDisplaySettingsUnavailable,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.cast_connected),
+                    label: Text(l10n.androidExternalDisplayDisconnect),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: service.checking
+                      ? null
+                      : () => unawaited(service.refresh()),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.androidExternalDisplayRefresh),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final bool copied = await service.copyDiagnostics();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            copied
+                                ? l10n.androidExternalDisplayDiagnosticsCopied
+                                : l10n.androidExternalDisplayDiagnosticsCopyFailed,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy),
+                  label: Text(l10n.androidExternalDisplayCopyDiagnostics),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   bool _isCameraViewSupported() {
     if (kIsWeb) {
       return false;
@@ -4174,11 +4428,16 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               title: Text(l10n.projectorEnabled),
               subtitle: Text(l10n.projectorEnabledHint),
             ),
+            if (_isWindowsPlatform()) _windowsWirelessDisplaySettings(l10n),
+            if (defaultTargetPlatform == TargetPlatform.linux)
+              const LinuxMiracastSettings(),
             _MonitorSelector(
               value: _desktopProjectorMonitor,
               onChanged: (int v) => setBoth(() => _desktopProjectorMonitor = v),
             ),
           ],
+          if (_isAndroidPlatform())
+            _androidExternalDisplaySettings(l10n, setBoth),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _projUseTitle,
@@ -4519,6 +4778,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       ),
       desktopProjectorEnabled: _desktopProjectorEnabled,
       desktopProjectorMonitor: _desktopProjectorMonitor,
+      androidExternalDisplayEnabled:
+          _androidExternalDisplayService.hasCompatibleDisplay &&
+          _androidExternalDisplayEnabled,
       desktopActionHotkeys: Map<String, String>.from(_desktopActionHotkeys),
       desktopSongHotkeys: Map<String, String>.from(_desktopSongHotkeys),
       desktopOrderSetHotkeys: Map<String, String>.from(_desktopOrderSetHotkeys),
@@ -5169,7 +5431,10 @@ class _RegistrationInputDialogState extends State<_RegistrationInputDialog> {
 /// A vetítőablak megjelenítendő kijelzőjének kiválasztója.
 /// -1: automatikus (utolsó/jobb szélső kijelző), egyébként a kijelző indexe.
 class _MonitorSelector extends StatefulWidget {
-  const _MonitorSelector({required this.value, required this.onChanged});
+  const _MonitorSelector({
+    required this.value,
+    required this.onChanged,
+  });
 
   final int value;
   final ValueChanged<int> onChanged;

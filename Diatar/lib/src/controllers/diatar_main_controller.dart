@@ -40,6 +40,8 @@ import '../models/custom_order_entry.dart';
 import '../models/custom_order_set.dart';
 import '../services/mqtt_sender_service.dart';
 import '../services/desktop_projector_bridge.dart';
+import '../services/linux_wireless_display_service.dart';
+import '../services/windows_wireless_display_service.dart';
 import '../services/external_command_service.dart';
 import '../services/system_shutdown_command_service.dart';
 import '../services/dtx_download_service.dart';
@@ -238,6 +240,8 @@ class DiatarMainController extends ChangeNotifier {
   bool cameraViewActive = false;
   final DesktopProjectorBridge _desktopProjectorBridge =
       DesktopProjectorBridge.instance;
+  bool _watchingWindowsWirelessDisplay = false;
+  String? _windowsWirelessDisplayName;
   final ExternalCommandService _externalCommandService =
       const ExternalCommandService();
   final SystemShutdownCommandService _systemShutdownCommandService =
@@ -993,19 +997,7 @@ class DiatarMainController extends ChangeNotifier {
   bool get tcpActive => settings.tcpClientEnabled;
   bool get tcpConfigured => _transportSettingsPolicy.isTcpConfigured(settings);
 
-  /// True, ha asztali környezeten a vetítőablak (külön ablak) elérhető.
-  /// Ez a beállítás értékét tükrözi (a felhasználó kapcsolhatja ki).
-  bool get desktopProjectorEnabled =>
-      _isDesktopPlatform() && settings.desktopProjectorEnabled;
-
-  bool _isDesktopPlatform() {
-    if (kIsWeb) {
-      return false;
-    }
-    return defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
-  }
+  bool get desktopProjectorEnabled => _desktopProjectorBridge.isEnabled;
 
   void _refreshSenderFlags() {
     senderRunning = _sender.running || _mqttSender.running;
@@ -1231,6 +1223,16 @@ class DiatarMainController extends ChangeNotifier {
     };
     _desktopProjectorBridge.onDesktopHotkeyCommand = runDesktopHotkeyCommand;
     await _desktopProjectorBridge.start(settings);
+    if (!kIsWeb && Platform.isLinux) {
+      LinuxWirelessDisplayService.instance.prepareProjector =
+          _prepareLinuxShareWindow;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      _watchingWindowsWirelessDisplay = true;
+      WindowsWirelessDisplayService.instance.addListener(
+        _onWindowsWirelessDisplayChanged,
+      );
+    }
     cameraAvailable = _cameraView.available;
     await _cameraView.init();
     _configureSender();
@@ -1639,6 +1641,55 @@ class DiatarMainController extends ChangeNotifier {
   }
 
   RTCVideoRenderer get cameraRenderer => _cameraView.renderer;
+
+  Future<void> _prepareLinuxShareWindow(String? title) async {
+    await _desktopProjectorBridge.setLinuxShareWindow(title);
+    notifyListeners();
+    if (title != null) {
+      await _syncCurrentDia(playSound: false);
+      await _syncBackgroundImageAfterConnect();
+    }
+  }
+
+  void _onWindowsWirelessDisplayChanged() {
+    final String? displayName =
+        WindowsWirelessDisplayService.instance.projectionDisplayName;
+    if (displayName == _windowsWirelessDisplayName) {
+      return;
+    }
+    _windowsWirelessDisplayName = displayName;
+    unawaited(_applyWindowsWirelessDisplay(displayName));
+  }
+
+  Future<void> _applyWindowsWirelessDisplay(String? displayName) async {
+    try {
+      await _desktopProjectorBridge.updateWindowsWirelessDisplay(displayName);
+      if (!_watchingWindowsWirelessDisplay ||
+          displayName != _windowsWirelessDisplayName) {
+        return;
+      }
+      notifyListeners();
+      if (displayName != null) {
+        await _syncCurrentDia(playSound: false);
+        await _syncBackgroundImageAfterConnect();
+      }
+    } catch (error) {
+      if (_watchingWindowsWirelessDisplay) {
+        _setStatus('statusCommandSendError', <String, String>{
+          'error': '$error',
+        });
+      }
+    }
+  }
+
+  void _stopWatchingWindowsWirelessDisplay() {
+    if (_watchingWindowsWirelessDisplay) {
+      _watchingWindowsWirelessDisplay = false;
+      WindowsWirelessDisplayService.instance
+        ..removeListener(_onWindowsWirelessDisplayChanged)
+        ..stopWatching();
+    }
+  }
 
   Future<void> applySettings(AppSettings newSettings) async {
     final AppSettings previousSettings = settings;
@@ -5950,6 +6001,10 @@ class DiatarMainController extends ChangeNotifier {
       return;
     }
     _exitRequested = true;
+    _stopWatchingWindowsWirelessDisplay();
+    if (!kIsWeb && Platform.isLinux) {
+      await LinuxWirelessDisplayService.instance.disconnect();
+    }
     final Future<void> Function()? autoSave = _customOrderEditorAutoSave;
     if (settings.diaAutoSaveEnabled && autoSave != null) {
       await autoSave();
@@ -6015,6 +6070,14 @@ class DiatarMainController extends ChangeNotifier {
   @override
   void dispose() {
     removeListener(_queueNavigationSessionSave);
+    _stopWatchingWindowsWirelessDisplay();
+    if (!kIsWeb && Platform.isLinux) {
+      final LinuxWirelessDisplayService miracast = LinuxWirelessDisplayService.instance;
+      if (miracast.prepareProjector == _prepareLinuxShareWindow) {
+        miracast.prepareProjector = null;
+        unawaited(miracast.disconnect());
+      }
+    }
     _picPlcPollTimer?.cancel();
     for (final Timer? timer in _picPlcRepeatTimers) {
       timer?.cancel();

@@ -94,6 +94,7 @@ class AppSettings {
     this.projectionLocked = false,
     this.desktopProjectorEnabled = false,
     this.desktopProjectorMonitor = -1,
+    this.androidExternalDisplayEnabled = false,
     this.desktopActionHotkeys = const <String, String>{},
     this.desktopSongHotkeys = const <String, String>{},
     this.desktopOrderSetHotkeys = const <String, String>{},
@@ -202,6 +203,7 @@ class AppSettings {
   final bool projectionLocked;
   final bool desktopProjectorEnabled;
   final int desktopProjectorMonitor;
+  final bool androidExternalDisplayEnabled;
   final Map<String, String> desktopActionHotkeys;
   final Map<String, String> desktopSongHotkeys;
   final Map<String, String> desktopOrderSetHotkeys;
@@ -310,6 +312,7 @@ class AppSettings {
     bool? projectionLocked,
     bool? desktopProjectorEnabled,
     int? desktopProjectorMonitor,
+    bool? androidExternalDisplayEnabled,
     Map<String, String>? desktopActionHotkeys,
     Map<String, String>? desktopSongHotkeys,
     Map<String, String>? desktopOrderSetHotkeys,
@@ -418,6 +421,8 @@ class AppSettings {
           desktopProjectorEnabled ?? this.desktopProjectorEnabled,
       desktopProjectorMonitor:
           desktopProjectorMonitor ?? this.desktopProjectorMonitor,
+      androidExternalDisplayEnabled:
+          androidExternalDisplayEnabled ?? this.androidExternalDisplayEnabled,
       desktopActionHotkeys: desktopActionHotkeys ?? this.desktopActionHotkeys,
       desktopSongHotkeys: desktopSongHotkeys ?? this.desktopSongHotkeys,
       desktopOrderSetHotkeys:
@@ -499,6 +504,7 @@ class AppSettings {
       'desktopActionHotkeys': desktopActionHotkeys,
       'desktopSongHotkeys': desktopSongHotkeys,
       'desktopOrderSetHotkeys': desktopOrderSetHotkeys,
+      'androidExternalDisplayEnabled': androidExternalDisplayEnabled,
       'externalCommandOnStart': externalCommandOnStart,
       'externalCommandOnExit': externalCommandOnExit,
       'externalCommandOnProjectionOn': externalCommandOnProjectionOn,
@@ -618,6 +624,10 @@ class AppSettings {
       desktopActionHotkeys: stringMapValue('desktopActionHotkeys'),
       desktopSongHotkeys: stringMapValue('desktopSongHotkeys'),
       desktopOrderSetHotkeys: stringMapValue('desktopOrderSetHotkeys'),
+      androidExternalDisplayEnabled: boolValue(
+        'androidExternalDisplayEnabled',
+        false,
+      ),
       externalCommandOnStart: map['externalCommandOnStart'] as String? ?? '',
       externalCommandOnExit: map['externalCommandOnExit'] as String? ?? '',
       externalCommandOnProjectionOn:

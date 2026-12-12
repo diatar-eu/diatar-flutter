@@ -66,6 +66,8 @@ class SettingsStore {
   static const String _kProjectionLocked = 'ProjectionLocked';
   static const String _kDesktopProjectorEnabled = 'DesktopProjectorEnabled';
   static const String _kDesktopProjectorMonitor = 'DesktopProjectorMonitor';
+  static const String _kAndroidExternalDisplayEnabled =
+      'AndroidExternalDisplayEnabled';
   static const String _kDesktopActionHotkeys = 'DesktopActionHotkeys';
   static const String _kDesktopActionHotkeysInitialized =
       'DesktopActionHotkeysInitialized';
@@ -395,6 +397,8 @@ class SettingsStore {
       projectionLocked: prefs.getBool(_kProjectionLocked) ?? false,
       desktopProjectorEnabled: prefs.getBool(_kDesktopProjectorEnabled) ?? true,
       desktopProjectorMonitor: prefs.getInt(_kDesktopProjectorMonitor) ?? -1,
+      androidExternalDisplayEnabled:
+          prefs.getBool(_kAndroidExternalDisplayEnabled) ?? false,
       desktopActionHotkeys: desktopActionHotkeys,
       desktopSongHotkeys: _decodeStringMap(
         prefs.getStringList(_kDesktopSongHotkeys),
@@ -549,6 +553,10 @@ class SettingsStore {
     await prefs.setInt(
       _kDesktopProjectorMonitor,
       settings.desktopProjectorMonitor,
+    );
+    await prefs.setBool(
+      _kAndroidExternalDisplayEnabled,
+      settings.androidExternalDisplayEnabled,
     );
     await prefs.setStringList(
       _kDesktopActionHotkeys,

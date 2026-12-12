@@ -3,6 +3,10 @@ package diatar.eu
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
+import android.content.Context
+import android.graphics.Point
+import android.hardware.display.DisplayManager
+import android.media.MediaRouter
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -20,6 +24,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.EventChannel
+import android.view.Display
 import java.io.IOException
 import java.io.File
 
@@ -28,6 +34,9 @@ class MainActivity : FlutterActivity() {
 		private const val DIA_SAVE_CHANNEL = "diatar.eu/dia_save"
 		private const val ZIP_IMPORT_CHANNEL = "diatar.eu/zip_import"
 		private const val EXTERNAL_COMMAND_CHANNEL = "diatar.eu/external_command"
+		private const val EXTERNAL_DISPLAY_CHANNEL = "diatar.eu/external_display"
+		private const val EXTERNAL_DISPLAY_EVENTS = "diatar.eu/external_display_events"
+		private const val ANDROID_PROJECTOR_CHANNEL = "diatar.eu/android_projector"
 		private const val REQUEST_SAVE_DIA = 6091
 		private const val REQUEST_PICK_ZIP = 6092
 		private const val REQUEST_PICK_DIA = 6093
@@ -48,6 +57,37 @@ class MainActivity : FlutterActivity() {
 	private var pendingZipImportResult: MethodChannel.Result? = null
 	private var pendingDiaImportResult: MethodChannel.Result? = null
 	private var backupSaveProgressChannel: MethodChannel? = null
+	private var externalDisplayEventSink: EventChannel.EventSink? = null
+	private var displayManager: DisplayManager? = null
+	private var displayRouter: MediaRouter? = null
+	private var androidProjectorChannel: MethodChannel? = null
+	private var projectorPresentation: DiatarProjectorPresentation? = null
+	private var projectorRequested = false
+	private var projectorAutoShowEnabled = false
+	private var presentationDisplayConnected = false
+	private var manuallySelectedDisplayId: Int? = null
+	private data class PresentationTarget(val display: Display, val requiresSelection: Boolean)
+	private val displayRouteCallback = object : MediaRouter.SimpleCallback() {
+		override fun onRouteSelected(router: MediaRouter, type: Int, info: MediaRouter.RouteInfo) =
+			onPresentationDisplaysChanged()
+
+		override fun onRouteUnselected(router: MediaRouter, type: Int, info: MediaRouter.RouteInfo) =
+			onPresentationDisplaysChanged()
+
+		override fun onRouteChanged(router: MediaRouter, info: MediaRouter.RouteInfo) =
+			onPresentationDisplaysChanged()
+
+		override fun onRoutePresentationDisplayChanged(router: MediaRouter, info: MediaRouter.RouteInfo) =
+			onPresentationDisplaysChanged()
+	}
+	private val displayListener = object : DisplayManager.DisplayListener {
+		override fun onDisplayAdded(displayId: Int) = onPresentationDisplaysChanged()
+		override fun onDisplayRemoved(displayId: Int) = runOnUiThread {
+			if (manuallySelectedDisplayId == displayId) manuallySelectedDisplayId = null
+			onPresentationDisplaysChanged()
+		}
+		override fun onDisplayChanged(displayId: Int) = onPresentationDisplaysChanged()
+	}
 
     private var pendingFolderResult: MethodChannel.Result? = null
     private var pendingFolderType: String? = null
@@ -87,10 +127,279 @@ class MainActivity : FlutterActivity() {
 					result.notImplemented()
 				}
 			}
+		configureExternalDisplayChannel(flutterEngine)
+		configureAndroidProjectorChannel(flutterEngine)
 
 
         configureStorageChannel(flutterEngine)
         configureSyncChannel(flutterEngine)
+	}
+
+	private fun configureAndroidProjectorChannel(flutterEngine: FlutterEngine) {
+		androidProjectorChannel = MethodChannel(
+			flutterEngine.dartExecutor.binaryMessenger,
+			ANDROID_PROJECTOR_CHANNEL,
+		).also { channel ->
+			channel.setMethodCallHandler { call, result ->
+				when (call.method) {
+					"show" -> {
+						projectorAutoShowEnabled = true
+						projectorRequested = true
+						refreshProjectorPresentation()
+						result.success(projectorStatus())
+					}
+					"hide" -> {
+						projectorAutoShowEnabled = false
+						projectorRequested = false
+						dismissProjectorPresentation()
+						result.success(projectorStatus())
+					}
+					"disconnect" -> result.success(disconnectWirelessDisplay())
+					"updateFrame" -> {
+						val bytes = call.argument<ByteArray>("bytes")
+						if (bytes == null || bytes.isEmpty()) {
+							result.error("invalid_frame", "Missing projector frame.", null)
+						} else {
+							result.success(projectorPresentation?.updateFrame(bytes) == true)
+						}
+					}
+					"status" -> result.success(projectorStatus())
+					else -> result.notImplemented()
+				}
+			}
+		}
+	}
+
+	private fun onPresentationDisplaysChanged() {
+		runOnUiThread {
+			val connected = selectedPresentationDisplay() != null
+			if (connected && !presentationDisplayConnected && projectorAutoShowEnabled) {
+				projectorRequested = true
+			}
+			presentationDisplayConnected = connected
+			sendPresentationDisplays()
+			refreshProjectorPresentation()
+		}
+	}
+
+	private fun presentationTarget(): PresentationTarget? {
+		val router = displayRouter ?: return null
+		val route = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO)
+		val wirelessDisplay = MiracastPresentationDisplay.fromRoute(router.defaultRoute, route)
+		if (wirelessDisplay != null) return PresentationTarget(wirelessDisplay, requiresSelection = false)
+
+		val registered = displayManager?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).orEmpty()
+		val display = MiracastPresentationDisplay.fromDefaultRoute(router.defaultRoute, route, registered)
+			?: return null
+		return PresentationTarget(display, requiresSelection = display.displayId != manuallySelectedDisplayId)
+	}
+
+	private fun selectedPresentationDisplay(): Display? =
+		presentationTarget()?.takeUnless { it.requiresSelection }?.display
+
+	private fun selectPresentationDisplay(displayId: Int?): List<Map<String, Any>>? {
+		val target = presentationTarget() ?: return null
+		if (target.display.displayId != displayId) return null
+		if (target.requiresSelection) {
+			manuallySelectedDisplayId = displayId
+			onPresentationDisplaysChanged()
+		}
+		return presentationDisplays()
+	}
+
+	private fun refreshProjectorPresentation() {
+		if (!projectorRequested) {
+			dismissProjectorPresentation()
+			return
+		}
+		val display = selectedPresentationDisplay()
+		if (display == null) {
+			dismissProjectorPresentation()
+			return
+		}
+		val current = projectorPresentation
+		if (current?.isShowing == true && current.display.displayId == display.displayId) {
+			notifyProjectorStatus()
+			return
+		}
+		dismissProjectorPresentation(notify = false)
+		val presentation = DiatarProjectorPresentation(this, display)
+		projectorPresentation = presentation
+		presentation.setOnDismissListener {
+			if (projectorPresentation === presentation) {
+				presentation.releaseFrame()
+				projectorPresentation = null
+				notifyProjectorStatus()
+			}
+		}
+		try {
+			presentation.show()
+		} catch (_: Exception) {
+			presentation.releaseFrame()
+			projectorPresentation = null
+		}
+		notifyProjectorStatus()
+	}
+
+	private fun dismissProjectorPresentation(notify: Boolean = true) {
+		val presentation = projectorPresentation
+		projectorPresentation = null
+		if (presentation != null) {
+			presentation.setOnDismissListener(null)
+			presentation.releaseFrame()
+			try {
+				presentation.dismiss()
+			} catch (_: Exception) {
+				// The display may already have disappeared.
+			}
+		}
+		if (notify) notifyProjectorStatus()
+	}
+
+	private fun projectorStatus(): Map<String, Any> {
+		val presentation = projectorPresentation
+		val display = if (presentation?.isShowing == true) presentation.display else null
+		if (display == null) {
+			return mapOf("active" to false)
+		}
+		val size = Point()
+		display.getRealSize(size)
+		return mapOf(
+			"active" to true,
+			"displayId" to display.displayId,
+			"width" to maxOf(size.x, size.y),
+			"height" to minOf(size.x, size.y),
+		)
+	}
+
+	private fun notifyProjectorStatus() {
+		androidProjectorChannel?.invokeMethod("presentationChanged", projectorStatus())
+	}
+
+	private fun configureExternalDisplayChannel(flutterEngine: FlutterEngine) {
+		displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+		displayRouter = getSystemService(Context.MEDIA_ROUTER_SERVICE) as? MediaRouter
+		displayRouter?.addCallback(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, displayRouteCallback)
+		presentationDisplayConnected = selectedPresentationDisplay() != null
+		displayManager?.registerDisplayListener(displayListener, null)
+
+		MethodChannel(
+			flutterEngine.dartExecutor.binaryMessenger,
+			EXTERNAL_DISPLAY_CHANNEL,
+		).setMethodCallHandler { call, result ->
+			when (call.method) {
+				"getPresentationDisplays" -> result.success(presentationDisplays())
+				"selectPresentationDisplay" ->
+					result.success(selectPresentationDisplay(call.argument<Int>("id")))
+				"getPresentationDisplayDiagnostics" -> result.success(presentationDisplayDiagnostics())
+				"openWirelessDisplaySettings" -> result.success(openWirelessDisplaySettings())
+				"disconnectWirelessDisplay" -> result.success(disconnectWirelessDisplay())
+				else -> result.notImplemented()
+			}
+		}
+
+		EventChannel(
+			flutterEngine.dartExecutor.binaryMessenger,
+			EXTERNAL_DISPLAY_EVENTS,
+		).setStreamHandler(object : EventChannel.StreamHandler {
+			override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+				externalDisplayEventSink = events
+				sendPresentationDisplays()
+			}
+
+			override fun onCancel(arguments: Any?) {
+				externalDisplayEventSink = null
+			}
+		})
+	}
+
+	private fun presentationDisplays(): List<Map<String, Any>> {
+		val target = presentationTarget() ?: return emptyList()
+		val display = target.display
+		val size = Point()
+		display.getRealSize(size)
+		return listOf(
+			mapOf(
+				"id" to display.displayId,
+				"name" to display.name,
+				"width" to size.x,
+				"height" to size.y,
+				"refreshRate" to display.refreshRate.toDouble(),
+				"requiresSelection" to target.requiresSelection,
+			),
+		)
+	}
+
+	private fun sendPresentationDisplays() {
+		runOnUiThread {
+			externalDisplayEventSink?.success(presentationDisplays())
+		}
+	}
+
+	private fun presentationDisplayDiagnostics(): Map<String, Any?> = mapOf(
+		"selectedRoute" to displayRouter?.let { router ->
+			val route = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO)
+			mapOf(
+				"isDefault" to (route === router.defaultRoute),
+				"isInSystemCategory" to (route.category === router.defaultRoute.category),
+				"isEnabled" to route.isEnabled,
+				"supportedTypes" to route.supportedTypes,
+				"playbackType" to route.playbackType,
+				"presentationDisplayId" to route.presentationDisplay?.displayId,
+			)
+		},
+		"acceptedDisplayId" to selectedPresentationDisplay()?.displayId,
+		"offeredDisplayId" to presentationTarget()?.display?.displayId,
+		"presentationActive" to (projectorPresentation?.isShowing == true),
+		"presentationDisplayIds" to displayManager
+			?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).orEmpty().map { it.displayId },
+		"displays" to displayManager?.displays.orEmpty().map { display ->
+			mapOf(
+				"id" to display.displayId,
+				"isValid" to display.isValid,
+				"state" to display.state,
+				"flags" to display.flags,
+			)
+		},
+	)
+
+	private fun openWirelessDisplaySettings(): Boolean {
+		val intents = listOf(
+			Intent("android.settings.WIFI_DISPLAY_SETTINGS"),
+			Intent(Settings.ACTION_CAST_SETTINGS),
+		)
+		for (intent in intents) {
+			try {
+				startActivity(intent)
+				return true
+			} catch (_: android.content.ActivityNotFoundException) {
+				// Try the next system action on devices without this settings page.
+			} catch (_: SecurityException) {
+				// Some OEMs only export one of the wireless-display settings pages.
+			}
+		}
+		return false
+	}
+
+	@Suppress("DEPRECATION")
+	private fun disconnectWirelessDisplay(): Boolean {
+		return try {
+			val router = displayRouter ?: return false
+			val route = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO)
+			if (MiracastPresentationDisplay.fromRoute(router.defaultRoute, route) == null) {
+				false
+			} else {
+				router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, router.defaultRoute)
+				true
+			}
+		} catch (_: Exception) {
+			false
+		}
+	}
+
+	override fun onResume() {
+		super.onResume()
+		onPresentationDisplaysChanged()
 	}
 
 	private fun runExternalCommand(call: MethodCall, result: MethodChannel.Result) {
@@ -1160,6 +1469,15 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+		projectorAutoShowEnabled = false
+		disconnectWirelessDisplay()
+		androidProjectorChannel?.setMethodCallHandler(null)
+		androidProjectorChannel = null
+		displayRouter?.removeCallback(displayRouteCallback)
+		displayRouter = null
+		displayManager?.unregisterDisplayListener(displayListener)
+		displayManager = null
+		externalDisplayEventSink = null
         activityScope.cancel()
         super.onDestroy()
     }

@@ -401,10 +401,32 @@ jobs:
           ref: ${{ needs.bump.result == 'success' && (github.event.repository.default_branch || 'main') || github.ref_name }}
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: false
+        shell: pwsh
+        env:
+          FLUTTER_VERSION: '3.47.4'
+        run: |
+          $baseUrl = 'https://storage.googleapis.com/flutter_infra_release/releases'
+          $manifest = Invoke-RestMethod "$baseUrl/releases_windows.json"
+          $sdk = $manifest.releases | Where-Object {
+            $_.channel -eq 'stable' -and $_.version -eq $env:FLUTTER_VERSION -and
+              $_.dart_sdk_arch -eq 'x64'
+          } | Select-Object -First 1
+          if (-not $sdk.sha256) { throw 'Flutter Windows x64 release not found.' }
+
+          $archive = Join-Path $env:RUNNER_TEMP 'flutter-windows.zip'
+          curl.exe --fail --location --retry 3 "$baseUrl/$($sdk.archive)" --output $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK download failed.' }
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne $sdk.sha256) {
+            throw 'Flutter SDK SHA-256 mismatch.'
+          }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK extraction failed.' }
+
+          $flutterBin = Join-Path $env:RUNNER_TEMP 'flutter/bin'
+          if (-not (Test-Path (Join-Path $flutterBin 'flutter.bat'))) {
+            throw 'Flutter SDK is missing flutter.bat.'
+          }
+          $flutterBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Enable Windows Desktop
         run: flutter config --enable-windows-desktop
