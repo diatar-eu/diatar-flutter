@@ -1879,7 +1879,11 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
         onPreviewLongPress: onPreviewLongPress,
       );
     }
-    if (controller.emptyCustomOrderSelected &&
+    final bool emptyBooksView =
+        _currentScreenMode == _HomeScreenMode.books &&
+        controller.books.isEmpty &&
+        controller.customOrder.isEmpty;
+    if ((controller.emptyCustomOrderSelected || emptyBooksView) &&
         !controller.liveSubtitlesActive) {
       return _CustomTextPreview(
         controller: controller,
@@ -4017,6 +4021,14 @@ class _PackageRowState extends State<_PackageRow> {
   }
 }
 
+InputDecoration _kotetekSelectorDecoration(String label) => InputDecoration(
+  labelText: label,
+  floatingLabelBehavior: FloatingLabelBehavior.always,
+  border: const OutlineInputBorder(),
+  isDense: true,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+);
+
 class _BookDropdown extends StatelessWidget {
   const _BookDropdown({
     required this.controller,
@@ -4028,9 +4040,6 @@ class _BookDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (controller.books.isEmpty) {
-      return const SizedBox.shrink();
-    }
     final ThemeData theme = Theme.of(context);
     final bool hasDia =
         controller.hasImportedCustomOrderDia &&
@@ -4058,11 +4067,10 @@ class _BookDropdown extends StatelessWidget {
     final int activeEnabledSetIndex = activeId == null
         ? -1
         : enabledSets.indexWhere((CustomOrderSet s) => s.id == activeId);
-    final int currentBookIndex = controller.bookIndex.clamp(
-      0,
-      controller.books.length - 1,
-    );
-    final int initial = controller.diaVirtualBookSelected
+    final int? currentBookIndex = controller.books.isEmpty
+        ? null
+        : controller.bookIndex.clamp(0, controller.books.length - 1);
+    final int? initial = controller.diaVirtualBookSelected
         ? (activeEnabledSetIndex >= 0
               ? _customOrderSetValueBase - activeEnabledSetIndex
               : hasDia
@@ -4074,17 +4082,9 @@ class _BookDropdown extends StatelessWidget {
       children: <Widget>[
         Expanded(
           child: DropdownButtonFormField<int>(
-            key: ValueKey<int>(initial),
+            key: ValueKey<int?>(initial),
             initialValue: initial,
-            decoration: InputDecoration(
-              labelText: context.l10n.bookLabel,
-              border: const OutlineInputBorder(),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-            ),
+            decoration: _kotetekSelectorDecoration(context.l10n.bookLabel),
             isExpanded: true,
             items: <DropdownMenuItem<int>>[
               if (hasSets) ...<DropdownMenuItem<int>>[
@@ -4277,141 +4277,94 @@ class _SongDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (controller.diaVirtualBookSelected) {
-      final List<_DiaSongGroup> groups = _buildDiaSongGroups(
-        context.l10n,
-        controller,
-      );
-      if (groups.isEmpty) {
-        return const SizedBox.shrink();
-      }
+    final List<DtxSong> songs =
+        controller.currentBook?.songs ?? const <DtxSong>[];
+    if (controller.diaVirtualBookSelected || songs.isEmpty) {
+      final List<_DiaSongGroup> groups = controller.diaVirtualBookSelected
+          ? _buildDiaSongGroups(context.l10n, controller)
+          : const <_DiaSongGroup>[];
       final int selectedCursor = controller.selectedCustomOrderCursor;
-      final int selectedGroup = _selectedDiaSongGroupIndex(
-        groups,
-        selectedCursor,
-      );
-      final ThemeData theme = Theme.of(context);
-      return Row(
-        children: <Widget>[
-          Expanded(
-            child: DropdownButtonFormField<int>(
-              initialValue: selectedGroup.clamp(0, groups.length - 1),
-              decoration: InputDecoration(
-                labelText: context.l10n.songLabel,
-                border: const OutlineInputBorder(),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-              ),
-              isExpanded: true,
-              items: groups.asMap().entries.map((
-                MapEntry<int, _DiaSongGroup> e,
-              ) {
-                return DropdownMenuItem<int>(
-                  value: e.key,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Row(
-                      children: <Widget>[
-                        if (e.value.verses.every(
-                          (_DiaVerseEntry verse) => verse.skipped,
-                        ))
-                          const Padding(
-                            padding: EdgeInsets.only(right: 6),
-                            child: Icon(
-                              Icons.cancel_outlined,
-                              size: 16,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        Expanded(
-                          child: Text(
-                            e.value.label,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style:
-                                e.value.verses.every(
-                                  (_DiaVerseEntry verse) => verse.skipped,
-                                )
-                                ? const TextStyle(color: Colors.grey)
-                                : null,
-                          ),
+      final int? selectedGroup = groups.isEmpty
+          ? null
+          : _selectedDiaSongGroupIndex(groups, selectedCursor);
+      return _buildRow(
+        context,
+        DropdownButtonFormField<int>(
+          initialValue: selectedGroup,
+          decoration: _kotetekSelectorDecoration(context.l10n.songLabel),
+          isExpanded: true,
+          items: groups.asMap().entries.map((MapEntry<int, _DiaSongGroup> e) {
+            return DropdownMenuItem<int>(
+              value: e.key,
+              child: SizedBox(
+                width: double.infinity,
+                child: Row(
+                  children: <Widget>[
+                    if (e.value.verses.every(
+                      (_DiaVerseEntry verse) => verse.skipped,
+                    ))
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: Icon(
+                          Icons.cancel_outlined,
+                          size: 16,
+                          color: Colors.grey,
                         ),
-                      ],
+                      ),
+                    Expanded(
+                      child: Text(
+                        e.value.label,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        style:
+                            e.value.verses.every(
+                              (_DiaVerseEntry verse) => verse.skipped,
+                            )
+                            ? const TextStyle(color: Colors.grey)
+                            : null,
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
-              onChanged: (int? value) {
-                if (value == null || value < 0 || value >= groups.length) {
-                  return;
-                }
-                final List<_DiaVerseEntry> verses = groups[value].verses;
-                if (verses.isEmpty) {
-                  return;
-                }
-                controller.selectCustomOrderEntryAt(
-                  verses.first.customOrderIndex,
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (!kIsWeb)
-            Tooltip(
-              message: _statusTooltip(
-                context,
-                title: context.l10n.settingsLocalNetworkTitle,
-                state: _localNetworkIndicatorState(controller),
-              ),
-              child: InkResponse(
-                radius: 20,
-                onTap: onLocalNetworkSettingsTap,
-                child: _statusIcon(
-                  icon: Icons.lan,
-                  state: _localNetworkIndicatorState(controller),
-                  theme: theme,
+                  ],
                 ),
               ),
-            )
-          else
-            const SizedBox(width: 22),
-        ],
+            );
+          }).toList(),
+          onChanged: (int? value) {
+            if (value == null || value < 0 || value >= groups.length) {
+              return;
+            }
+            final List<_DiaVerseEntry> verses = groups[value].verses;
+            if (verses.isEmpty) {
+              return;
+            }
+            controller.selectCustomOrderEntryAt(verses.first.customOrderIndex);
+          },
+        ),
       );
     }
 
-    final DtxBook? b = controller.currentBook;
-    final List<DtxSong> songs = b?.songs ?? const <DtxSong>[];
-    if (songs.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    final ThemeData theme = Theme.of(context);
     final TextEditingController textController = TextEditingController(
       text: controller.currentSong?.title ?? '',
     );
+    return _buildRow(
+      context,
+      TextFormField(
+        readOnly: true,
+        controller: textController,
+        decoration: _kotetekSelectorDecoration(
+          context.l10n.songLabel,
+        ).copyWith(suffixIcon: const Icon(Icons.search, size: 20)),
+        onTap: () {
+          _showQuickSongSearch(context, controller, songs, textController);
+        },
+      ),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, Widget field) {
     return Row(
       children: <Widget>[
-        Expanded(
-          child: TextFormField(
-            readOnly: true,
-            controller: textController,
-            decoration: InputDecoration(
-              labelText: context.l10n.songLabel,
-              border: const OutlineInputBorder(),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-              suffixIcon: const Icon(Icons.search, size: 20),
-            ),
-            onTap: () {
-              _showQuickSongSearch(context, controller, songs, textController);
-            },
-          ),
-        ),
+        Expanded(child: field),
         const SizedBox(width: 8),
         if (!kIsWeb)
           Tooltip(
@@ -4426,7 +4379,7 @@ class _SongDropdown extends StatelessWidget {
               child: _statusIcon(
                 icon: Icons.lan,
                 state: _localNetworkIndicatorState(controller),
-                theme: theme,
+                theme: Theme.of(context),
               ),
             ),
           )
@@ -4523,36 +4476,19 @@ class _VerseDropdown extends StatelessWidget {
         context.l10n,
         controller,
       );
-      if (groups.isEmpty) {
-        return const SizedBox.shrink();
-      }
       final int selectedCursor = controller.selectedCustomOrderCursor;
-      final int selectedGroup = _selectedDiaSongGroupIndex(
-        groups,
-        selectedCursor,
-      );
-      final List<_DiaVerseEntry> verses = groups[selectedGroup].verses;
-      if (verses.isEmpty) {
-        return const SizedBox.shrink();
-      }
+      final List<_DiaVerseEntry> verses = groups.isEmpty
+          ? const <_DiaVerseEntry>[]
+          : groups[_selectedDiaSongGroupIndex(groups, selectedCursor)].verses;
       final int selectedVerse = verses.indexWhere(
         (_DiaVerseEntry v) => v.customOrderIndex == selectedCursor,
       );
-      final int initialValue = (selectedVerse >= 0 ? selectedVerse : 0).clamp(
-        0,
-        verses.length - 1,
-      );
+      final int? initialValue = verses.isEmpty
+          ? null
+          : (selectedVerse < 0 ? 0 : selectedVerse);
       return DropdownButtonFormField<int>(
         initialValue: initialValue,
-        decoration: InputDecoration(
-          labelText: context.l10n.verseLabel,
-          border: const OutlineInputBorder(),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ),
-        ),
+        decoration: _kotetekSelectorDecoration(context.l10n.verseLabel),
         isExpanded: true,
         items: verses.asMap().entries.map((MapEntry<int, _DiaVerseEntry> e) {
           return DropdownMenuItem<int>(
@@ -4596,17 +4532,12 @@ class _VerseDropdown extends StatelessWidget {
 
     final DtxSong? s = controller.currentSong;
     final List<DtxVerse> verses = s?.verses ?? const <DtxVerse>[];
-    if (verses.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    final int? initialValue = verses.isEmpty
+        ? null
+        : controller.verseIndex.clamp(0, verses.length - 1);
     return DropdownButtonFormField<int>(
-      initialValue: controller.verseIndex.clamp(0, verses.length - 1),
-      decoration: InputDecoration(
-        labelText: context.l10n.verseLabel,
-        border: const OutlineInputBorder(),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
+      initialValue: initialValue,
+      decoration: _kotetekSelectorDecoration(context.l10n.verseLabel),
       isExpanded: true,
       items: verses.asMap().entries.map((MapEntry<int, DtxVerse> e) {
         return DropdownMenuItem<int>(

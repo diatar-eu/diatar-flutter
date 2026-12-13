@@ -20,6 +20,11 @@ A bal oldalon található dropdown-okkal választhatsz:
 2. **Ének** — a kiválasztott kötetben az ének
 3. **Versszak** — az ének konkrét versszaka
 
+Mindhárom mező akkor is látható, ha nincs letöltött kötet. A **Kötet** mezőben
+ilyenkor is kiválasztható egy betöltött diasor. Ha diasor sincs, mindhárom
+mező és az előnézet üres. Üres diasor kiválasztásakor a diasor neve látható,
+az **Ének** és a **Versszak** mező, valamint az előnézet üres marad.
+
 A jobb oldalon megjelenik a kiválasztott versszak szövege. A középen és lent találhatók a műveletgombok (előző/következő, vetítés).
 
 ### Diasor mód
