@@ -28,7 +28,13 @@ class _NotationCanvas extends Fake implements Canvas {
   @override
   void drawLine(Offset p1, Offset p2, Paint paint) {
     lines.add((start: p1, end: p2, width: paint.strokeWidth));
-    operations.add([p1.dx, p1.dy, p2.dx, p2.dy]);
+    operations.add([
+      p1.dx,
+      p1.dy,
+      p2.dx,
+      p2.dy,
+      paint.strokeWidth == 0 ? 1.0 : paint.strokeWidth,
+    ]);
   }
 
   @override
@@ -102,6 +108,46 @@ Iterable<({Offset start, Offset end, double width})> _stems(
     start: Offset(coords[0], coords[1]),
     end: Offset(coords[2], coords[3]),
   );
+}
+
+List<List<dynamic>> _solidAndroidLines(List<dynamic> operations) {
+  final result = <List<dynamic>>[];
+  for (int index = 0; index < operations.length; index++) {
+    final operation = List<dynamic>.from(operations[index] as List<dynamic>);
+    if (operation.first != 'line') {
+      result.add(operation);
+      continue;
+    }
+    int width = 1;
+    double shiftX = 0;
+    double shiftY = 0;
+    while (index + width < operations.length) {
+      final next = operations[index + width] as List<dynamic>;
+      if (next.first != 'line') break;
+      final dx = (next[1] as num) - (operation[1] as num);
+      final dy = (next[2] as num) - (operation[2] as num);
+      final bool vertical =
+          dx.abs() > 0 && dy.abs() < 0.01 && (dx - width).abs() < 0.01;
+      final bool horizontal =
+          dy.abs() > 0 && dx.abs() < 0.01 && (dy - width).abs() < 0.01;
+      if (!(vertical || horizontal) ||
+          ((next[3] as num) - (operation[3] as num) - dx).abs() > 0.01 ||
+          ((next[4] as num) - (operation[4] as num) - dy).abs() > 0.01) {
+        break;
+      }
+      shiftX = dx / 2;
+      shiftY = dy / 2;
+      width++;
+    }
+    operation[1] = (operation[1] as num) + shiftX;
+    operation[2] = (operation[2] as num) + shiftY;
+    operation[3] = (operation[3] as num) + shiftX;
+    operation[4] = (operation[4] as num) + shiftY;
+    operation.add(width.toDouble());
+    result.add(operation);
+    index += width - 1;
+  }
+  return result;
 }
 
 void _registerAndroidLayoutTests() {
@@ -228,8 +274,7 @@ void main() {
           operation is List<double> &&
               operation[0] == 20 &&
               operation[1] == operation[3];
-      final expected = (data['operations'] as List<dynamic>)
-          .cast<List<dynamic>>()
+      final expected = _solidAndroidLines(data['operations'] as List<dynamic>)
           .where(
             (op) =>
                 !changedDecoration ||
@@ -290,7 +335,7 @@ void main() {
           case 'line':
             expect(actual, isA<List<double>>(), reason: reason);
             final coords = actual as List<double>;
-            for (int j = 0; j < 4; j++) {
+            for (int j = 0; j < 5; j++) {
               expect(
                 coords[j],
                 closeTo((operation[j + 1] as num).toDouble(), 0.01),
@@ -352,11 +397,8 @@ void main() {
           ], lineGap: gap);
           expect(canvas.paths, hasLength(rhythm == '6' ? 2 : 1));
           final stems = _stems(canvas).toList();
-          final left = stems.first.end;
-          // Thick stems have multiple recorded strokes.
-          final right = stems
-              .firstWhere((stem) => stem.start.dx > left.dx + gap)
-              .end;
+          final left = stems.first.end - Offset((stems.first.width - 1) / 2, 0);
+          final right = stems.last.end - Offset((stems.last.width - 1) / 2, 0);
           final bool down = notes.contains('G') || notes.contains('C');
           final double thickness = gap / 2;
           for (int beam = 0; beam < canvas.paths.length; beam++) {
@@ -411,6 +453,96 @@ void main() {
         expect(hook.path.contains(bounds.center), isTrue);
         expect(hook.path.computeMetrics().single.isClosed, isTrue);
       }
+    }
+  });
+
+  test('wide staff lines and stems use one solid stroke each', () {
+    const double gap = 50.5;
+    for (final notes in ['2g', '2G', '[?2g2a2h2c]?']) {
+      for (final rhythm in ['2', '4', '8', '6']) {
+        final canvas = _NotationCanvas();
+        _painter(
+          [],
+        ).debugPaintKottaCommands(canvas, ['r$rhythm$notes'], lineGap: gap);
+        final staff = canvas.lines.where(
+          (line) => line.start.dy == line.end.dy,
+        );
+        expect(staff, hasLength(5));
+        expect(_stems(canvas), hasLength(notes.startsWith('[?') ? 4 : 1));
+        expect(
+          canvas.lines.map((line) => line.width),
+          everyElement(greaterThan(1)),
+        );
+      }
+    }
+  });
+
+  test('barline variants retain separate solid bars and repeat dots', () {
+    final canvas = _NotationCanvas();
+    _painter(
+      [],
+    ).debugPaintKottaCommands(canvas, ["|1|||.|'|!|>|:|<"], lineGap: 50.5);
+    final bars = canvas.lines.where((line) => line.start.dx == line.end.dx);
+    expect(bars, hasLength(14));
+    expect(bars.where((line) => line.width == 1), hasLength(1));
+    expect(canvas.glyphs('pont'), hasLength(8));
+  });
+
+  test('wide tuplet brackets use three solid strokes', () {
+    for (final number in [3, 5]) {
+      for (final notes in ['2g2a2h', '2G2A2H']) {
+        final canvas = _NotationCanvas();
+        _painter([]).debugPaintKottaCommands(canvas, [
+          '[$number'
+              'r4$notes]$number',
+        ], lineGap: 50.5);
+        final index = canvas.operations.indexWhere(
+          (operation) =>
+              operation is (ui.Image, Rect) &&
+              identical(
+                operation.$1,
+                KottaAssets.image(number == 3 ? 'triola' : 'pentola'),
+              ),
+        );
+        expect(index, greaterThanOrEqualTo(0));
+        final bracket = canvas.operations.skip(index + 1).take(3);
+        expect(bracket, hasLength(3));
+        for (final stroke in bracket) {
+          expect(stroke, isA<List<double>>());
+          expect((stroke as List<double>)[4], greaterThan(1));
+        }
+        expect(canvas.lines, hasLength(3 + 3 + 5));
+      }
+    }
+  });
+
+  test('magnified thick barline has no transparent stripes', () async {
+    const double gap = 50.5;
+    final commands = ['|.'];
+    final recording = _NotationCanvas();
+    _painter([]).debugPaintKottaCommands(recording, commands, lineGap: gap);
+    final bar = recording.lines
+        .where((line) => line.start.dx == line.end.dx)
+        .reduce((a, b) => a.width > b.width ? a : b);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(2);
+    _painter([]).debugPaintKottaCommands(canvas, commands, lineGap: gap);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(1000, 600);
+    try {
+      final pixels = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!;
+      final int y = ((bar.start.dy + gap / 3) * 2).round();
+      final int left = ((bar.start.dx - bar.width / 2) * 2).ceil() + 1;
+      final int right = ((bar.start.dx + bar.width / 2) * 2).floor() - 1;
+      expect(right, greaterThan(left));
+      for (int x = left; x <= right; x++) {
+        expect(pixels.getUint8((y * image.width + x) * 4 + 3), 255);
+      }
+    } finally {
+      image.dispose();
+      picture.dispose();
     }
   });
 

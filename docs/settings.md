@@ -133,6 +133,8 @@ arányosan változtatja a kottát, a szöveg betűmagasságából kiindulva.
 Az ütemvonalak mindig a kódolásban megadott helyükön jelennek meg:
 a `||` kettősvonal nem kerül át automatikusan a sor vagy az utolsó
 szótag végére. A vékony–vastag záróvonal külön jelölés (`|.`).
+A vastag ütemvonalak, hangszárak, kottavonalak és a triola-/kvintolajelölések
+vonalai tömörek, nagyításkor sem esnek szét párhuzamos vékony csíkokra.
 A kottavonalak a teljes sor tartalmáig, a hosszabb dalszöveg végéig
 is elérnek. A kottarajzolás alapja az eredeti androidos algoritmus,
 a következő tudatos eltérésekkel: a gerendás és a különálló hangok

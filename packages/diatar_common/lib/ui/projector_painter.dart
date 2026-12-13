@@ -3818,15 +3818,17 @@ class ProjectorPainter extends CustomPainter {
     _endTuplet(canvas, state, lineGap);
     _endSlur(canvas, state, lineGap);
     if (!drawStaff) return;
+    final double width = _kottaLineWidth(lineGap).toDouble();
+    final Paint paint = Paint()
+      ..color = _kottaInkColor
+      ..strokeWidth = width;
     for (int i = 0; i < state.staffLineCount; i++) {
-      final double y = top + (4 - i) * lineGap;
-      for (int j = 0; j < _kottaLineWidth(lineGap); j++) {
-        canvas.drawLine(
-          Offset(state.rowStartX, y + j),
-          Offset(state.currentX, y + j),
-          Paint()..color = _kottaInkColor,
-        );
-      }
+      final double y = top + (4 - i) * lineGap + (width - 1) / 2;
+      canvas.drawLine(
+        Offset(state.rowStartX, y),
+        Offset(state.currentX, y),
+        paint,
+      );
     }
   }
 
@@ -4566,9 +4568,9 @@ class ProjectorPainter extends CustomPainter {
     final int thinWidth = _kottaLineWidth(lineGap);
     final Paint paint = Paint()..color = _kottaInkColor;
     void line(double lineX, int width) {
-      for (int i = 0; i < width; i++) {
-        canvas.drawLine(Offset(lineX + i, y1), Offset(lineX + i, y2), paint);
-      }
+      paint.strokeWidth = width.toDouble();
+      final double center = lineX + (width - 1) / 2;
+      canvas.drawLine(Offset(center, y1), Offset(center, y2), paint);
     }
 
     void dots(double dotX) {
@@ -4831,25 +4833,27 @@ class ProjectorPainter extends CustomPainter {
         lineGap,
       ),
     );
-    final Paint paint = Paint()..color = _kottaInkColor;
+    final double width = _kottaLineWidth(lineGap).toDouble();
+    final Paint paint = Paint()
+      ..color = _kottaInkColor
+      ..strokeWidth = width;
     final double cap = state.triLe ? -lineGap / 2 : lineGap / 2;
-    for (int i = 0; i < _kottaLineWidth(lineGap); i++) {
-      canvas.drawLine(
-        Offset(leftX, leftY + i),
-        Offset(rightX, rightY + i),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(leftX + i, leftY),
-        Offset(leftX + i, leftY + cap),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(rightX - i, rightY),
-        Offset(rightX - i, rightY + cap),
-        paint,
-      );
-    }
+    final double center = (width - 1) / 2;
+    canvas.drawLine(
+      Offset(leftX, leftY + center),
+      Offset(rightX, rightY + center),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(leftX + center, leftY),
+      Offset(leftX + center, leftY + cap),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(rightX - center, rightY),
+      Offset(rightX - center, rightY + cap),
+      paint,
+    );
     state.triPos.clear();
   }
 
@@ -4920,10 +4924,13 @@ class ProjectorPainter extends CustomPainter {
       }
     }
     final Paint paint = Paint()..color = _kottaInkColor;
+    final double width = stemWidth.ceilToDouble();
+    final Paint stemPaint = Paint()
+      ..color = _kottaInkColor
+      ..strokeWidth = width;
     for (int i = 0; i <= last; i++) {
-      for (double x = xs[i]; x < xs[i] + stemWidth; x++) {
-        canvas.drawLine(Offset(x, stems[i].yHead), Offset(x, tips[i]), paint);
-      }
+      final double x = xs[i] + (width - 1) / 2;
+      canvas.drawLine(Offset(x, stems[i].yHead), Offset(x, tips[i]), stemPaint);
     }
     _adjustTuplet(state, stems, xs, tips);
     void beam(double x1, double y1, double x2, double y2) {
@@ -4974,11 +4981,13 @@ class ProjectorPainter extends CustomPainter {
     if (stem.rhythm == '8' || stem.rhythm == '6') {
       _drawStandaloneFlag(canvas, stem, lineGap);
     }
-    final double width = _kcZaszloSzel * lineGap / (_kcHang4V2a - _kcHang4V2f);
-    final Paint paint = Paint()..color = _kottaInkColor;
-    for (double x = stem.x; x < stem.x + width; x++) {
-      canvas.drawLine(Offset(x, stem.yHead), Offset(x, stem.yTip), paint);
-    }
+    final double width = (_kcZaszloSzel * lineGap / (_kcHang4V2a - _kcHang4V2f))
+        .ceilToDouble();
+    final Paint paint = Paint()
+      ..color = _kottaInkColor
+      ..strokeWidth = width;
+    final double x = stem.x + (width - 1) / 2;
+    canvas.drawLine(Offset(x, stem.yHead), Offset(x, stem.yTip), paint);
   }
 
   void _drawStandaloneFlag(Canvas canvas, _BeamStem stem, double lineGap) {
