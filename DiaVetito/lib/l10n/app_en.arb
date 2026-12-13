@@ -77,11 +77,10 @@
     }
   },
   "settingsGeneralTitle": "General",
-  "settingsGeneralSubtitle": "Language: {language}, Autostart: {autostart}",
+  "settingsGeneralSubtitle": "Language: {language}",
   "@settingsGeneralSubtitle": {
     "placeholders": {
-      "language": {},
-      "autostart": {}
+      "language": {}
     }
   },
   "systemActionsTitle": "System actions",
@@ -128,7 +127,12 @@
   "clipBottom": "Bottom",
   "borderToClip": "Margins from controller (Border2Clip)",
   "mirror": "Mirror",
-  "autoBootIndicator": "Auto start (indicator)",
+  "autostartAtLogin": "Start automatically at login",
+  "autostartApprovalRequired": "Allow the login item in macOS System Settings.",
+  "autostartAtBoot": "Start automatically when the device boots",
+  "autostartAtBootHint": "This only works if your device allows apps to open automatically.",
+  "autostartErrorTitle": "Settings error",
+  "autostartError": "The automatic startup setting could not be read or changed.",
   "rotationLabel": "Rotation",
   "uiLanguage": "User interface language",
   "languageSystem": "System default",

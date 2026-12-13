@@ -41,6 +41,8 @@ Name: "receiver"; Description: "{cm:installerReceiverComponent}"; Types: full re
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "senderautostart"; Description: "{cm:installerAutostartSender}"; GroupDescription: "{cm:installerAutostartGroup}"; Components: sender; Flags: unchecked
+Name: "receiverautostart"; Description: "{cm:installerAutostartReceiver}"; GroupDescription: "{cm:installerAutostartGroup}"; Components: receiver; Flags: unchecked
 
 [Files]
 Source: "{#VCRedist}"; Flags: dontcopy
@@ -52,6 +54,12 @@ Name: "{group}\Diatár"; Filename: "{app}\Diatar\diatar_app.exe"; WorkingDir: "{
 Name: "{group}\DiaVetítő"; Filename: "{app}\DiaVetito\diavetito.exe"; WorkingDir: "{app}\DiaVetito"; Components: receiver
 Name: "{autodesktop}\Diatár"; Filename: "{app}\Diatar\diatar_app.exe"; WorkingDir: "{app}\Diatar"; Components: sender; Tasks: desktopicon
 Name: "{autodesktop}\DiaVetítő"; Filename: "{app}\DiaVetito\diavetito.exe"; WorkingDir: "{app}\DiaVetito"; Components: receiver; Tasks: desktopicon
+Name: "{commonstartup}\Diatár"; Filename: "{app}\Diatar\diatar_app.exe"; WorkingDir: "{app}\Diatar"; Components: sender; Tasks: senderautostart
+Name: "{commonstartup}\DiaVetítő"; Filename: "{app}\DiaVetito\diavetito.exe"; WorkingDir: "{app}\DiaVetito"; Components: receiver; Tasks: receiverautostart
+
+[InstallDelete]
+Type: files; Name: "{commonstartup}\Diatár.lnk"; Components: sender; Tasks: not senderautostart
+Type: files; Name: "{commonstartup}\DiaVetítő.lnk"; Components: receiver; Tasks: not receiverautostart
 
 [Run]
 Filename: "{app}\Diatar\diatar_app.exe"; Description: "{cm:installerLaunchSender}"; WorkingDir: "{app}\Diatar"; Components: sender; Flags: postinstall nowait skipifsilent runasoriginaluser unchecked; Check: CanLaunch

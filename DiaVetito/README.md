@@ -17,7 +17,7 @@ Ez a projekt a `diatar-android/DiaVetito` Flutter portja, a kovetkezo mappaban:
 	- clip margok
 	- Border2Clip kapcsolo
 	- tukrozes es forgatas
-	- boot jelzo
+	- automatikus indítás Androidon és macOS 13-tól
 	- MQTT kuldo mezo (placeholder)
 - Beallitasok tarolasa `shared_preferences`-ben
 

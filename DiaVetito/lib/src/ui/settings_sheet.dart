@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:diatar_common/diatar_common.dart';
 import 'package:diatar_common/services/diagnostic_log.dart';
+import 'package:diatar_common/ui/autostart_switch.dart';
 import 'package:diatar_common/ui/diagnostic_controls.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -86,7 +87,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
 
   late bool _borderToClip;
   late bool _mirror;
-  late bool _boot;
   late bool _remoteShutdownEnabled;
   late int _rotate;
   late bool _receiverUseServerColors;
@@ -125,7 +125,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _mqttTextWasNonEmpty = !_ipMode;
     _borderToClip = s.borderToClip;
     _mirror = s.mirror;
-    _boot = s.boot;
     _remoteShutdownEnabled = s.remoteShutdownEnabled;
     _rotate = s.rotateQuarterTurns;
     _receiverUseServerColors = s.receiverUseServerColors;
@@ -416,10 +415,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                       leading: const Icon(Icons.tune),
                       title: Text(l10n.settingsGeneralTitle),
                       subtitle: Text(
-                        l10n.settingsGeneralSubtitle(
-                          languageLabel,
-                          _boot ? l10n.valueOn : l10n.valueOff,
-                        ),
+                        l10n.settingsGeneralSubtitle(languageLabel),
                       ),
                       onTap: _openGeneralSettings,
                     ),
@@ -867,6 +863,10 @@ class _SettingsSheetState extends State<SettingsSheet> {
       title: context.l10n.settingsGeneralTitle,
       builder: (BuildContext context, void Function(void Function()) setBoth) {
         final l10n = context.l10n;
+        final bool isAndroid =
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+        final bool isMacOS =
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
         return <Widget>[
           DiagnosticControls(
             app: DiagnosticApp.receiver,
@@ -885,12 +885,15 @@ class _SettingsSheetState extends State<SettingsSheet> {
             ),
           ),
           const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _boot,
-            onChanged: (bool v) => setBoth(() => _boot = v),
-            title: Text(l10n.autoBootIndicator),
-          ),
+          if (isAndroid || isMacOS)
+            AutostartSwitch(
+              title: isAndroid ? l10n.autostartAtBoot : l10n.autostartAtLogin,
+              hint: isAndroid ? l10n.autostartAtBootHint : null,
+              approvalHint: l10n.autostartApprovalRequired,
+              errorTitle: l10n.autostartErrorTitle,
+              errorMessage: l10n.autostartError,
+              okLabel: l10n.ok,
+            ),
           DropdownButtonFormField<String>(
             initialValue: _appLanguage,
             decoration: InputDecoration(labelText: l10n.uiLanguage),
@@ -1240,7 +1243,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
           double.tryParse(_clipB.text.trim()) ?? widget.initialSettings.clipB,
       borderToClip: _borderToClip,
       mirror: _mirror,
-      boot: _boot,
       rotateQuarterTurns: _rotate,
       appLanguage: _appLanguage,
       receiverUseServerColors: _receiverUseServerColors,

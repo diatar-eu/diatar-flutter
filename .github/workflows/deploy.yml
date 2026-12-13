@@ -912,6 +912,10 @@ jobs:
           name: Diatar-windows-installer
           path: deploy/downloads/Windows
 
+      - name: Publish optional Flatpak installer
+        if: needs.build-flatpak.result == 'success'
+        run: cp tools/install-diatar-flatpak.sh deploy/downloads/install-diatar-flatpak.sh
+
       - name: Publish stable Windows installer download beside the ZIP
         if: needs.build-windows-installer.result == 'success'
         run: cp deploy/downloads/Windows/Diatar-Setup-*-windows-x64.exe deploy/downloads/Diatar/Diatar-Setup.exe

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:diatar_common/diatar_common.dart';
 import 'package:diatar_common/services/diagnostic_log.dart';
+import 'package:diatar_common/ui/autostart_switch.dart';
 import 'package:diatar_common/ui/diagnostic_controls.dart';
 import 'package:diatar_speech/diatar_speech.dart';
 import 'package:file_selector/file_selector.dart';
@@ -2101,6 +2102,14 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             ],
             onChanged: (String? v) => setBoth(() => _appLanguage = v ?? ''),
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS)
+            AutostartSwitch(
+              title: l10n.autostartAtLogin,
+              approvalHint: l10n.autostartApprovalRequired,
+              errorTitle: l10n.settingsErrorTitle,
+              errorMessage: l10n.autostartError,
+              okLabel: l10n.ok,
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.customOrderSetCount),

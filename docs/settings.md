@@ -9,6 +9,21 @@ javítható és a mentés újra megpróbálható. Ütköző gyorsbillentyűknél
 ablak felsorolja az összes érintett billentyűkombinációt és a hozzájuk
 rendelt műveletek, énekek vagy diasorok nevét.
 
+## Automatikus indítás
+
+- **macOS 13 vagy újabb:** mindkét alkalmazásban a **Beállítások → Általános →
+  Automatikus indítás bejelentkezéskor** kapcsolóval kérhető. A kapcsoló
+  azonnal módosítja a macOS bejelentkezési elemét. Ha jóváhagyás szükséges,
+  engedélyezd az alkalmazást a macOS Rendszerbeállítások bejelentkezési elemei között.
+- **Android és Android TV:** a DiaVetítő **Beállítások → Általános →
+  Automatikus indítás az eszköz bekapcsolásakor** kapcsolója azonnal érvénybe
+  lép. Az alkalmazás csak akkor jelenik meg újraindítás után, ha az eszköz
+  engedi a háttérből történő ablaknyitást. Ellenőrizd az adott vetítőeszközön
+  újraindítással. Kényszerített leállítás után nyisd meg kézzel újra az alkalmazást.
+- **Windows és Linux (Flatpak):** az automatikus indítás a
+  [telepítéskor állítható be](downloads.md). iOS-en, tvOS-en és weben nincs
+  alkalmazáson belüli automatikus indítás.
+
 ## Letöltések és a beállítások tárolása
 
 A **Beállítások → Énektárak letöltése** ablakban énektárak, kották és zenék
