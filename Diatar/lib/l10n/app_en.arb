@@ -256,6 +256,10 @@
       }
     }
   },
+  "downloadErrorTitle": "Download stopped",
+  "downloadStorageFull": "There is not enough storage to continue downloading. Previously installed items and completed downloads are kept. Free up space and try again.",
+  "downloadExcludeUninstalled": "Exclude uninstalled songbooks",
+  "downloadExcludeSaveFailed": "Could not save the list of excluded songbooks.",
   "statusDownloadError": "Download error: {error}",
   "@statusDownloadError": {
     "placeholders": {

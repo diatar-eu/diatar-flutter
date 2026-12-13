@@ -129,6 +129,13 @@ van kijelölve; a **Kották** és **Zenék** fülön a még nem telepített csom
 üres marad, újraindítás után is. A telepített, frissítésre váró tételeknél
 a **Frissítés** automatikusan kijelölt.
 
+Letöltési hiba esetén a további letöltések leállnak, és a hibát a
+**Rendben** gombbal nyugtázhatod. A korábbi telepítések és az addig
+sikeresen letöltött tételek megmaradnak. Ha elfogyott a tárhely, hely
+felszabadítása után újrapróbálhatod a letöltést. A még nem telepített,
+letöltésre kijelölt köteteket külön gombbal mellőzheted; a sikertelenül
+letöltött új kotta- és zenecsomagok eleve mellőzöttek maradnak.
+
 A **Frissítés** naprakész hivatalos tételeknél is pipálható. Az **Alkalmaz**
 ilyenkor újra letölti és felülírja a kijelölt kötetet, illetve a kijelölt kotta-
 vagy zenecsomag DTZ-jét és összes ZIP-jét. Ez sérült vagy hiányzó fájlok

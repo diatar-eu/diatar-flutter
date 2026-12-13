@@ -256,6 +256,10 @@
       }
     }
   },
+  "downloadErrorTitle": "A letöltés leállt",
+  "downloadStorageFull": "Nincs elég szabad tárhely a letöltés folytatásához. A már telepített és a most sikeresen letöltött tételek megmaradnak. Szabadíts fel helyet, majd próbáld újra.",
+  "downloadExcludeUninstalled": "Nem telepített kötetek mellőzése",
+  "downloadExcludeSaveFailed": "Nem sikerült elmenteni a mellőzött kötetek listáját.",
   "statusDownloadError": "Letöltési hiba: {error}",
   "@statusDownloadError": {
     "placeholders": {

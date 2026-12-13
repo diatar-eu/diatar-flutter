@@ -1,12 +1,14 @@
 import 'dart:convert';
-import 'dart:io' show IOSink;
+import 'dart:io' show FileMode, RandomAccessFile;
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/dtz/dtz_media_paths.dart';
 import '../utils/file_system_provider.dart';
 import '../utils/path_helper.dart';
+import 'download_transaction.dart';
 import 'streaming_zip_service.dart';
 
 class DtzDownloadItem {
@@ -290,184 +292,216 @@ class DtzDownloadService {
       final int currentFile = i + 1;
       bool neededSomething = false;
       final Set<String> installedFiles = <String>{};
+      await DownloadTransaction.run(targetDir, (transaction) async {
+        final Map<String, List<String>> extractedByZip = {};
+        final Set<String> stagedNames = {item.fileName};
 
-      final File dtzFile = FileSystemProvider.instance.file(
-        '${targetDir.path}/${item.fileName}',
-      );
-      if (pendingDtzs.remove(item.fileName)) {
-        await prefs.remove('$_stampPrefix${item.fileName}');
-        await _downloadOne(
-          url: Uri.parse('$_dtzBaseUrl${item.fileName}'),
-          fileName: item.fileName,
-          targetFile: dtzFile,
-          currentFile: ++currentDownload,
-          totalFiles: totalDownloads,
-          onProgress: onProgress,
-        );
-        await prefs.setString('$_stampPrefix${item.fileName}', item.timestamp);
-        neededSomething = true;
-      }
-
-      for (final String zip in item.zips) {
-        final _RemoteEntry? zipEntry = remote[zip];
-        if (zipEntry == null) {
-          continue;
-        }
-        if (handledZips.contains(zip)) {
-          installedFiles.addAll(
-            prefs.getStringList('$_zipContentsPrefix$zip') ?? const <String>[],
-          );
-          continue;
-        }
-        handledZips.add(zip);
-
-        final File zipFile = FileSystemProvider.instance.file(
-          '${targetDir.path}/$zip',
-        );
-        if (pendingZips.remove(zip)) {
-          await prefs.remove('$_stampPrefix$zip');
+        final File dtzFile = transaction.staged(item.fileName);
+        if (pendingDtzs.remove(item.fileName)) {
           await _downloadOne(
-            url: zipEntry.url == null
-                ? Uri.parse('$_scoreZipBaseUrl$zip')
-                : Uri.parse(zipEntry.url!),
-            fileName: zip,
-            targetFile: zipFile,
+            url: Uri.parse('$_dtzBaseUrl${item.fileName}'),
+            fileName: item.fileName,
+            targetFile: dtzFile,
             currentFile: ++currentDownload,
             totalFiles: totalDownloads,
             onProgress: onProgress,
           );
-          final Stopwatch progressClock = Stopwatch()..start();
-          String lastEntry = '';
-          onProgress?.call(
-            DtzDownloadProgress(
-              phase: DtzDownloadPhase.extracting,
-              currentFile: currentFile,
-              totalFiles: total,
-              fileName: zip,
-            ),
-          );
-          if (onProgress != null) {
-            await Future<void>.delayed(const Duration(milliseconds: 16));
-          }
-          final List<String> extractedFiles = await _zipService.extract(
-            zipFile.path,
-            targetDirectory: targetDir,
-            onProgress: (StreamingZipProgress progress) {
-              if (progress.entryName == lastEntry &&
-                  progressClock.elapsedMilliseconds < 100 &&
-                  !progress.entryComplete &&
-                  progress.writtenBytes < progress.totalBytes) {
-                return;
-              }
-              lastEntry = progress.entryName;
-              progressClock.reset();
-              onProgress?.call(
-                DtzDownloadProgress(
-                  phase: DtzDownloadPhase.extracting,
-                  currentFile: currentFile,
-                  totalFiles: total,
-                  fileName: zip,
-                  currentEntry:
-                      (progress.completedEntries +
-                              (progress.entryComplete ? 0 : 1))
-                          .clamp(0, progress.totalEntries),
-                  totalEntries: progress.totalEntries,
-                  entryName: progress.entryName,
-                  receivedBytes: progress.writtenBytes,
-                  totalBytes: progress.totalBytes,
-                ),
-              );
-            },
-          );
-          onProgress?.call(
-            DtzDownloadProgress(
-              phase: DtzDownloadPhase.writing,
-              currentFile: currentFile,
-              totalFiles: total,
-              fileName: zip,
-            ),
-          );
-          if (onProgress != null) {
-            await Future<void>.delayed(const Duration(milliseconds: 16));
-          }
-          await prefs.setStringList('$_zipContentsPrefix$zip', extractedFiles);
-          await prefs.setInt('${_stampPrefix}size_$zip', zipEntry.size);
-          await prefs.setString('$_stampPrefix$zip', zipEntry.timestamp);
-          onProgress?.call(
-            DtzDownloadProgress(
-              phase: DtzDownloadPhase.cleanup,
-              currentFile: currentFile,
-              totalFiles: total,
-              fileName: zip,
-            ),
-          );
-          if (onProgress != null) {
-            await Future<void>.delayed(const Duration(milliseconds: 16));
-          }
-          await zipFile.delete();
           neededSomething = true;
+        } else {
+          await transaction.destination(item.fileName).copy(dtzFile.path);
         }
-        installedFiles.addAll(
-          prefs.getStringList('$_zipContentsPrefix$zip') ?? const <String>[],
-        );
-      }
 
-      final Set<String> existingFiles = <String>{};
-      int checkedFiles = 0;
-      final Stopwatch checkClock = Stopwatch()..start();
-      onProgress?.call(
-        DtzDownloadProgress(
-          phase: DtzDownloadPhase.checking,
-          currentFile: currentFile,
-          totalFiles: total,
-          fileName: item.fileName,
-          totalEntries: installedFiles.length,
-        ),
-      );
-      for (final String path in installedFiles) {
-        if (DtzMediaPaths.isSafe(path) &&
-            await FileSystemProvider.instance
-                .file('${targetDir.path}/$path')
-                .exists()) {
-          existingFiles.add(path);
-        }
-        checkedFiles++;
-        if (checkClock.elapsedMilliseconds >= 100 ||
-            checkedFiles == installedFiles.length) {
-          onProgress?.call(
-            DtzDownloadProgress(
-              phase: DtzDownloadPhase.checking,
-              currentFile: currentFile,
-              totalFiles: total,
-              fileName: item.fileName,
-              currentEntry: checkedFiles,
-              totalEntries: installedFiles.length,
-              entryName: path,
-            ),
+        for (final String zip in item.zips) {
+          final _RemoteEntry? zipEntry = remote[zip];
+          if (zipEntry == null) {
+            continue;
+          }
+          if (handledZips.contains(zip)) {
+            installedFiles.addAll(
+              prefs.getStringList('$_zipContentsPrefix$zip') ??
+                  const <String>[],
+            );
+            continue;
+          }
+          handledZips.add(zip);
+
+          final File zipFile = transaction.staging.fileSystem.file(
+            '${transaction.staging.parent.path}/download.zip',
           );
-          checkClock.reset();
-          if (onProgress != null) {
-            await Future<void>.delayed(const Duration(milliseconds: 16));
+          if (pendingZips.remove(zip)) {
+            await _downloadOne(
+              url: zipEntry.url == null
+                  ? Uri.parse('$_scoreZipBaseUrl$zip')
+                  : Uri.parse(zipEntry.url!),
+              fileName: zip,
+              targetFile: zipFile,
+              currentFile: ++currentDownload,
+              totalFiles: totalDownloads,
+              onProgress: onProgress,
+            );
+            final Stopwatch progressClock = Stopwatch()..start();
+            String lastEntry = '';
+            onProgress?.call(
+              DtzDownloadProgress(
+                phase: DtzDownloadPhase.extracting,
+                currentFile: currentFile,
+                totalFiles: total,
+                fileName: zip,
+              ),
+            );
+            if (onProgress != null) {
+              await Future<void>.delayed(const Duration(milliseconds: 16));
+            }
+            final List<String> extractedFiles = await _zipService.extract(
+              zipFile.path,
+              targetDirectory: transaction.staging,
+              onProgress: (StreamingZipProgress progress) {
+                if (progress.entryName == lastEntry &&
+                    progressClock.elapsedMilliseconds < 100 &&
+                    !progress.entryComplete &&
+                    progress.writtenBytes < progress.totalBytes) {
+                  return;
+                }
+                lastEntry = progress.entryName;
+                progressClock.reset();
+                onProgress?.call(
+                  DtzDownloadProgress(
+                    phase: DtzDownloadPhase.extracting,
+                    currentFile: currentFile,
+                    totalFiles: total,
+                    fileName: zip,
+                    currentEntry:
+                        (progress.completedEntries +
+                                (progress.entryComplete ? 0 : 1))
+                            .clamp(0, progress.totalEntries),
+                    totalEntries: progress.totalEntries,
+                    entryName: progress.entryName,
+                    receivedBytes: progress.writtenBytes,
+                    totalBytes: progress.totalBytes,
+                  ),
+                );
+              },
+            );
+            onProgress?.call(
+              DtzDownloadProgress(
+                phase: DtzDownloadPhase.writing,
+                currentFile: currentFile,
+                totalFiles: total,
+                fileName: zip,
+              ),
+            );
+            if (onProgress != null) {
+              await Future<void>.delayed(const Duration(milliseconds: 16));
+            }
+            extractedByZip[zip] = extractedFiles;
+            stagedNames.addAll(extractedFiles);
+            onProgress?.call(
+              DtzDownloadProgress(
+                phase: DtzDownloadPhase.cleanup,
+                currentFile: currentFile,
+                totalFiles: total,
+                fileName: zip,
+              ),
+            );
+            if (onProgress != null) {
+              await Future<void>.delayed(const Duration(milliseconds: 16));
+            }
+            await zipFile.delete();
+            neededSomething = true;
+          }
+          installedFiles.addAll(
+            extractedByZip[zip] ??
+                prefs.getStringList('$_zipContentsPrefix$zip') ??
+                const <String>[],
+          );
+        }
+
+        final Set<String> existingFiles = <String>{};
+        int checkedFiles = 0;
+        final Stopwatch checkClock = Stopwatch()..start();
+        onProgress?.call(
+          DtzDownloadProgress(
+            phase: DtzDownloadPhase.checking,
+            currentFile: currentFile,
+            totalFiles: total,
+            fileName: item.fileName,
+            totalEntries: installedFiles.length,
+          ),
+        );
+        for (final String path in installedFiles) {
+          if (DtzMediaPaths.isSafe(path) &&
+              (stagedNames.contains(path) ||
+                  await transaction.destination(path).exists())) {
+            existingFiles.add(path);
+          }
+          checkedFiles++;
+          if (checkClock.elapsedMilliseconds >= 100 ||
+              checkedFiles == installedFiles.length) {
+            onProgress?.call(
+              DtzDownloadProgress(
+                phase: DtzDownloadPhase.checking,
+                currentFile: currentFile,
+                totalFiles: total,
+                fileName: item.fileName,
+                currentEntry: checkedFiles,
+                totalEntries: installedFiles.length,
+                entryName: path,
+              ),
+            );
+            checkClock.reset();
+            if (onProgress != null) {
+              await Future<void>.delayed(const Duration(milliseconds: 16));
+            }
           }
         }
-      }
-      onProgress?.call(
-        DtzDownloadProgress(
-          phase: DtzDownloadPhase.writing,
-          currentFile: currentFile,
-          totalFiles: total,
-          fileName: item.fileName,
-        ),
-      );
-      if (onProgress != null) {
-        await Future<void>.delayed(const Duration(milliseconds: 16));
-      }
-      await dtzFile.writeAsString(
-        DtzMediaPaths(existingFiles).localize(
-          await dtzFile.readAsString(),
-          music: _directoryName == 'Music',
-        ),
-      );
+        onProgress?.call(
+          DtzDownloadProgress(
+            phase: DtzDownloadPhase.writing,
+            currentFile: currentFile,
+            totalFiles: total,
+            fileName: item.fileName,
+          ),
+        );
+        if (onProgress != null) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
+        await dtzFile.writeAsString(
+          DtzMediaPaths(existingFiles).localize(
+            await dtzFile.readAsString(),
+            music: _directoryName == 'Music',
+          ),
+          flush: true,
+        );
+        onProgress?.call(
+          const DtzDownloadProgress(phase: DtzDownloadPhase.saving),
+        );
+        await transaction.publish(stagedNames);
+        if (!await prefs.setString(
+          '$_stampPrefix${item.fileName}',
+          item.timestamp,
+        )) {
+          throw StateError(
+            'Could not save the download version for ${item.fileName}',
+          );
+        }
+        for (final entry in extractedByZip.entries) {
+          final String zip = entry.key;
+          if (!await prefs.setStringList(
+                '$_zipContentsPrefix$zip',
+                entry.value,
+              ) ||
+              !await prefs.setInt(
+                '${_stampPrefix}size_$zip',
+                remote[zip]!.size,
+              ) ||
+              !await prefs.setString(
+                '$_stampPrefix$zip',
+                remote[zip]!.timestamp,
+              )) {
+            throw StateError('Could not save the download version for $zip');
+          }
+        }
+      });
 
       if (neededSomething) {
         downloaded++;
@@ -482,6 +516,7 @@ class DtzDownloadService {
     // Remove the downloaded zip archives after extraction to save disk space.
     // Only zips that were successfully extracted (have a stamp) are removed,
     // which also cleans up leftovers from previous runs.
+    bool removedArchive = false;
     try {
       final List<FileSystemEntity> existing = await targetDir.list().toList();
       for (final FileSystemEntity entity in existing) {
@@ -498,14 +533,14 @@ class DtzDownloadService {
         final String stamp = prefs.getString('$_stampPrefix$name') ?? '';
         if (stamp.isNotEmpty) {
           await entity.delete();
+          removedArchive = true;
         }
       }
-    } catch (_) {
-      // Ignore cleanup errors; extracted content is already in place.
+    } catch (error) {
+      debugPrint('Could not clean up downloaded archives: $error');
     }
 
-    onProgress?.call(const DtzDownloadProgress(phase: DtzDownloadPhase.saving));
-    await FileSystemProvider.persistWebFileSystem();
+    if (removedArchive) await FileSystemProvider.persistWebFileSystem();
 
     return DtzDownloadSummary(downloaded: downloaded, skipped: skipped);
   }
@@ -533,7 +568,7 @@ class DtzDownloadService {
       await prefs.remove('${_stampPrefix}size_$name');
     }
 
-    await FileSystemProvider.persistWebFileSystem();
+    if (deleted > 0) await FileSystemProvider.persistWebFileSystem();
 
     return deleted;
   }
@@ -620,6 +655,7 @@ class DtzDownloadService {
       );
       await prefs.remove('$_zipContentsPrefix$zip');
     }
+    final int deletedPackages = deleted;
     for (final String relativePath in mediaToDelete.difference(
       mediaStillUsed,
     )) {
@@ -633,7 +669,9 @@ class DtzDownloadService {
       }
     }
 
-    await FileSystemProvider.persistWebFileSystem();
+    if (deleted > deletedPackages) {
+      await FileSystemProvider.persistWebFileSystem();
+    }
     return deleted;
   }
 
@@ -778,12 +816,11 @@ class DtzDownloadService {
         ? response.contentLength!
         : 0;
     int received = 0;
-    final IOSink sink = targetFile.openWrite();
+    final RandomAccessFile output = await targetFile.open(mode: FileMode.write);
     try {
       await for (final List<int> bytes in response.stream) {
+        await output.writeFrom(bytes);
         received += bytes.length;
-        sink.add(bytes);
-        await sink.flush();
         onProgress?.call(
           DtzDownloadProgress(
             currentFile: currentFile,
@@ -794,8 +831,9 @@ class DtzDownloadService {
           ),
         );
       }
+      await output.flush();
     } finally {
-      await sink.close();
+      await output.close();
     }
   }
 }

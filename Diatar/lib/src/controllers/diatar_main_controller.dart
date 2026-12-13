@@ -3556,7 +3556,9 @@ class DiatarMainController extends ChangeNotifier {
         });
       }
     } catch (e) {
+      await _loadDtzPhotos();
       _setStatus('statusDownloadError', <String, String>{'error': '$e'});
+      rethrow;
     } finally {
       mediaDownloadProgress = null;
       downloadInProgress = false;
@@ -3668,11 +3670,13 @@ class DiatarMainController extends ChangeNotifier {
             'skipped': '${summary.skipped}',
           });
         }
-      } catch (e) {
-        _setStatus('statusDownloadError', <String, String>{'error': '$e'});
+      } catch (_) {
+        await reloadBooks(mediaDownload: true);
+        rethrow;
       }
     } catch (e) {
       _setStatus('statusDownloadError', <String, String>{'error': '$e'});
+      rethrow;
     } finally {
       mediaDownloadProgress = null;
       downloadInProgress = false;
@@ -4337,16 +4341,35 @@ class DiatarMainController extends ChangeNotifier {
             'skipped': '${summary.skipped}',
           });
         }
-      } catch (e) {
-        _setStatus('statusDownloadError', <String, String>{'error': '$e'});
+      } catch (_) {
+        await reloadBooks();
+        rethrow;
       }
     } catch (e) {
       _setStatus('statusDownloadError', <String, String>{'error': '$e'});
+      rethrow;
     } finally {
       downloadInProgress = false;
       loading = false;
       notifyListeners();
     }
+  }
+
+  Future<Set<String>> uninstalledDownloadBooks(Set<String> names) async {
+    if (names.isEmpty) return <String>{};
+    final Directory directory = await _resolveDtxDirectory();
+    return {
+      for (final name in names)
+        if (!await directory.fileSystem.file('${directory.path}/$name').exists())
+          name,
+    };
+  }
+
+  Future<void> excludeUninstalledDownloadBooks(Set<String> names) async {
+    final Set<String> missing = await uninstalledDownloadBooks(names);
+    final Set<String> excluded = {..._disabledSongbooks, ...missing};
+    await _orderStore.saveDisabled(excluded);
+    _disabledSongbooks = excluded;
   }
 
   Future<void> downloadSongBooks({List<DtxDownloadItem>? selected}) async {

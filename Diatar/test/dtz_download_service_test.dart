@@ -148,6 +148,7 @@ void main() {
           contains('00000001'),
         );
         invalidZip = true;
+        final String before = await dir.childFile('song.dtz').readAsString();
         await expectLater(
           service.downloadUpdates(
             targetDir: dir,
@@ -158,8 +159,10 @@ void main() {
         );
         expect(
           (await service.listAll(targetDir: dir)).single.updateAvailable,
-          isTrue,
+          isFalse,
         );
+        expect(await dir.childFile('song.dtz').readAsString(), before);
+        expect(await dir.childFile(path).readAsBytes(), <int>[1, 2, 3, 4]);
       });
     }
 

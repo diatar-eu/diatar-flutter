@@ -12,6 +12,7 @@ import '../controllers/diatar_main_controller.dart';
 import '../l10n/l10n.dart';
 import '../l10n/dtz_download_progress.dart';
 import '../models/custom_order_set.dart';
+import '../services/download_transaction.dart';
 import '../services/dtx_download_service.dart';
 import '../services/dtz_download_service.dart';
 import '../services/dtz_user_import_service.dart';
@@ -24,6 +25,7 @@ import '../utils/file_system_provider.dart';
 import '../utils/friendly_path.dart';
 import 'settings_sheet.dart';
 import 'custom_order_editor_sheet.dart';
+import 'download_error_dialog.dart';
 import 'merge_indicator.dart';
 import 'projection_controls.dart';
 import 'song_search_sheet.dart';
@@ -2028,18 +2030,53 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
     if (selected == null) {
       return;
     }
-    await controller.applyDtxManagerSelection(
-      downloadSelected: selected.dtxDownloadSelected,
-      excludedSelected: selected.dtxExcludedSelected,
-    );
-    await controller.applyDtzManagerSelection(
-      downloadSelected: selected.dtzDownloadSelected,
-      excludedSelected: selected.dtzExcludedSelected,
-    );
-    await controller.applyMusicManagerSelection(
-      downloadSelected: selected.musicDownloadSelected,
-      excludedSelected: selected.musicExcludedSelected,
-    );
+    try {
+      await controller.applyDtxManagerSelection(
+        downloadSelected: selected.dtxDownloadSelected,
+        excludedSelected: selected.dtxExcludedSelected,
+      );
+      await controller.applyDtzManagerSelection(
+        downloadSelected: selected.dtzDownloadSelected,
+        excludedSelected: selected.dtzExcludedSelected,
+      );
+      await controller.applyMusicManagerSelection(
+        downloadSelected: selected.musicDownloadSelected,
+        excludedSelected: selected.musicExcludedSelected,
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      final bool storageFull = isDownloadStorageFull(error);
+      Set<String> uninstalled = const {};
+      if (storageFull) {
+        try {
+          uninstalled = await controller.uninstalledDownloadBooks(
+            selected.dtxDownloadSelected,
+          );
+        } catch (inspectionError) {
+          debugPrint('Could not inspect uninstalled downloads: $inspectionError');
+        }
+      }
+      if (!context.mounted) return;
+      final l10n = context.l10n;
+      final String message = storageFull
+          ? l10n.downloadStorageFull
+          : l10n.statusDownloadError('$error');
+      final bool exclude = await showDownloadErrorDialog(
+        context,
+        message,
+        canExclude: uninstalled.isNotEmpty,
+      );
+      if (!exclude) return;
+      try {
+        await controller.excludeUninstalledDownloadBooks(uninstalled);
+      } catch (error) {
+        if (!context.mounted) return;
+        await showDownloadErrorDialog(
+          context,
+          l10n.downloadExcludeSaveFailed,
+        );
+      }
+    }
   }
 
   void _openSearchSheet(BuildContext context) {

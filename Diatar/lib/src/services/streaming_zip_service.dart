@@ -467,9 +467,13 @@ class _FileOutputStream extends OutputStream {
 
   @override
   Future<void> close() async {
-    _flushChunk();
-    _handle?.closeSync();
-    _handle = null;
+    try {
+      _flushChunk();
+      _handle?.flushSync();
+    } finally {
+      _handle?.closeSync();
+      _handle = null;
+    }
   }
 
   @override
