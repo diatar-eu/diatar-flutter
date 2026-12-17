@@ -13,7 +13,12 @@ telepítő kerül erre a címre. A letöltött fájl neve `Diatar-Setup.exe`.
 
 1. Indítsd el a telepítőt, és engedélyezd a rendszergazdai jogosultságot.
 2. Válaszd ki, hogy mindkét programot, csak a Diatárt vagy csak a DiaVetítőt kéred.
-3. Igény szerint kérj asztali parancsikonokat, majd indítsd el a telepítést.
+3. Igény szerint kérj asztali parancsikonokat, illetve programonként engedélyezd
+   az automatikus indítást Windows-bejelentkezéskor, majd indítsd el a telepítést.
+
+Az automatikus indítás alapból ki van kapcsolva, és engedélyezve minden
+Windows-felhasználóra vonatkozik. Kikapcsolásához futtasd újra a telepítőt,
+és vedd ki az adott program automatikus indításának jelölését.
 
 A szükséges Microsoft Visual C++ futtatókörnyezetet a telepítő tartalmazza és
 szükség esetén telepíti; ehhez internetkapcsolat nem kell. Külön Flutter, Dart
@@ -72,6 +77,23 @@ Raspberry Pi esetén 64 bites, grafikus Linux szükséges; a 32 bites rendszer
 nem támogatott. Az első telepítés internetkapcsolatot igényel, mert a közös
 GNOME futtatókörnyezetet a Flathubról tölti le. Flutter vagy Dart nem kell.
 
+Ha a grafikus bejelentkezéskor automatikusan indítanád valamelyik programot,
+töltsd le a [Flatpak telepítőszkriptet](https://web.diatar.eu/downloads/install-diatar-flatpak.sh)
+is. A szkriptet normál felhasználóként futtasd, a csomag eredeti fájlnevével:
+
+```bash
+sh install-diatar-flatpak.sh --autostart ./Diatar-x86_64.flatpak
+sh install-diatar-flatpak.sh --autostart ./DiaVetito-x86_64.flatpak
+```
+
+Csak azt a parancsot futtasd, amelyik programot indítani szeretnéd. A szkript
+felhasználónként állítja be az autostartot. Meglévő telepítésnél add meg a
+`--reinstall` opciót is; az automatikus indítás kikapcsolásához használd a
+`--no-autostart --reinstall` opciókat, vagy töröld a megfelelő
+`eu.diatar.diatar.desktop` vagy `eu.diatar.vetito.desktop` bejegyzést a
+`~/.config/autostart` könyvtárból (egyéni beállításnál: `$XDG_CONFIG_HOME/autostart`).
+A szokásos Flatpak-eltávolítás nem törli ezt a bejegyzést.
+
 A programok az alkalmazásmenüből, illetve a `flatpak run eu.diatar.diatar`
 és `flatpak run eu.diatar.vetito` parancsokkal indíthatók.
 Frissítéshez töltsd le az újabb `.flatpak` fájlt, majd a telepítésnél add meg a
@@ -106,6 +128,13 @@ van kijelölve; a **Kották** és **Zenék** fülön a még nem telepített csom
 **Mellőzött** állapotúak. A telepített, naprakész tételeknél mindkét oszlop
 üres marad, újraindítás után is. A telepített, frissítésre váró tételeknél
 a **Frissítés** automatikusan kijelölt.
+
+Letöltési hiba esetén a további letöltések leállnak, és a hibát a
+**Rendben** gombbal nyugtázhatod. A korábbi telepítések és az addig
+sikeresen letöltött tételek megmaradnak. Ha elfogyott a tárhely, hely
+felszabadítása után újrapróbálhatod a letöltést. A még nem telepített,
+letöltésre kijelölt köteteket külön gombbal mellőzheted; a sikertelenül
+letöltött új kotta- és zenecsomagok eleve mellőzöttek maradnak.
 
 A **Frissítés** naprakész hivatalos tételeknél is pipálható. Az **Alkalmaz**
 ilyenkor újra letölti és felülírja a kijelölt kötetet, illetve a kijelölt kotta-

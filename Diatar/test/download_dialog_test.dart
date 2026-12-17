@@ -18,6 +18,8 @@ class _Controller extends DiatarMainController {
   bool openDownload = true;
   final Map<String, ({Set<String> update, Set<String> exclude})> applied = {};
   Completer<List<DtzManageItem>>? pendingMusic;
+  Object? downloadError;
+  Set<String> excludedAfterError = {};
 
   @override
   bool get shouldAutoOpenDownloadDialog => openDownload;
@@ -78,6 +80,16 @@ class _Controller extends DiatarMainController {
     required Set<String> excludedSelected,
   }) async {
     applied['books'] = (update: downloadSelected, exclude: excludedSelected);
+    if (downloadError case final Object error) throw error;
+  }
+
+  @override
+  Future<Set<String>> uninstalledDownloadBooks(Set<String> names) async =>
+      installed ? {} : names;
+
+  @override
+  Future<void> excludeUninstalledDownloadBooks(Set<String> names) async {
+    excludedAfterError = names;
   }
 
   @override
@@ -138,9 +150,29 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
+
     expect(find.byType(AlertDialog), findsOneWidget);
     return AppLocalizations.of(tester.element(find.byType(AlertDialog)))!;
   }
+
+  testWidgets('a storage failure stops the batch and offers exclusion', (
+    tester,
+  ) async {
+    final controller = _Controller()
+      ..downloadError = StateError('QuotaExceededError');
+    final l10n = await open(tester, controller);
+    await tester.tap(find.text(l10n.apply));
+    await tester.pumpAndSettle();
+
+    expect(controller.applied.keys, ['books']);
+    expect(find.text(l10n.downloadStorageFull), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.downloadStorageFull), findsOneWidget);
+    await tester.tap(find.text(l10n.downloadExcludeUninstalled));
+    await tester.pumpAndSettle();
+    expect(controller.excludedAfterError, {'book.dtx'});
+  });
 
   Finder rowCheckbox(String title, int column) {
     final row = find

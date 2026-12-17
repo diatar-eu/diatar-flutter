@@ -27,6 +27,10 @@ deploys, Pages publishes the four bundles:
 - `https://web.diatar.eu/downloads/DiaVetito/DiaVetito-x86_64.flatpak`
 - `https://web.diatar.eu/downloads/DiaVetito/DiaVetito-aarch64.flatpak`
 
+Pages also publishes `tools/install-diatar-flatpak.sh` under `/downloads/`.
+The optional wrapper installs a local bundle for the current user and can
+add or remove an XDG autostart entry. The normal Flatpak install is unchanged.
+
 Published GitHub Release runs also attach the bundles as release assets.
 Ordinary CI builds only upload Actions artifacts. Flatpak packaging and Pages
 do not depend on successful store uploads.

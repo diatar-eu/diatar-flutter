@@ -22,7 +22,9 @@ class MiracastStatusButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: session,
       builder: (context, child) {
-        if (!session.available) return const SizedBox.shrink();
+        if (!session.available || !session.enabled) {
+          return const SizedBox.shrink();
+        }
         final color = switch (session.status) {
           MiracastStatus.connected => Colors.green.shade600,
           MiracastStatus.connecting => Colors.amber.shade700,

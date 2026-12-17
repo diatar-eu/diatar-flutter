@@ -25,7 +25,6 @@ class AppSettings {
     this.port = 1024,
     this.tcpClientEnabled = true,
     this.tcpTargets = const <String>[],
-    this.boot = false,
     this.remoteShutdownEnabled = false,
     this.borderToClip = false,
     this.clipL = 0,
@@ -127,7 +126,6 @@ class AppSettings {
   final int port;
   final bool tcpClientEnabled;
   final List<String> tcpTargets;
-  final bool boot;
   final bool remoteShutdownEnabled;
   final bool borderToClip;
   final double clipL;
@@ -243,7 +241,6 @@ class AppSettings {
     int? port,
     bool? tcpClientEnabled,
     List<String>? tcpTargets,
-    bool? boot,
     bool? remoteShutdownEnabled,
     bool? borderToClip,
     double? clipL,
@@ -342,7 +339,6 @@ class AppSettings {
       port: port ?? this.port,
       tcpClientEnabled: tcpClientEnabled ?? this.tcpClientEnabled,
       tcpTargets: tcpTargets ?? this.tcpTargets,
-      boot: boot ?? this.boot,
       remoteShutdownEnabled:
           remoteShutdownEnabled ?? this.remoteShutdownEnabled,
       borderToClip: borderToClip ?? this.borderToClip,

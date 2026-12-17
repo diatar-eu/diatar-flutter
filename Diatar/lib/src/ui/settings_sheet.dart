@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:diatar_common/diatar_common.dart';
 import 'package:diatar_common/services/diagnostic_log.dart';
+import 'package:diatar_common/ui/autostart_switch.dart';
 import 'package:diatar_common/ui/diagnostic_controls.dart';
 import 'package:diatar_speech/diatar_speech.dart';
 import 'package:file_selector/file_selector.dart';
@@ -1763,6 +1764,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               ),
             ],
           ],
+          const MiracastSettings(),
         ];
       },
     );
@@ -2103,6 +2105,14 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             ],
             onChanged: (String? v) => setBoth(() => _appLanguage = v ?? ''),
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS)
+            AutostartSwitch(
+              title: l10n.autostartAtLogin,
+              approvalHint: l10n.autostartApprovalRequired,
+              errorTitle: l10n.settingsErrorTitle,
+              errorMessage: l10n.autostartError,
+              okLabel: l10n.ok,
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.customOrderSetCount),
@@ -4204,7 +4214,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               ),
             ),
           ],
-          const MiracastSettings(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _projUseTitle,
@@ -4545,9 +4554,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       ),
       desktopProjectorEnabled: _desktopProjectorEnabled,
       desktopProjectorMonitor: _desktopProjectorMonitor,
-      androidExternalDisplayEnabled: MiracastSession.instance.isAndroid
-          ? MiracastSession.instance.enabled
-          : widget.initialSettings.androidExternalDisplayEnabled,
       desktopActionHotkeys: Map<String, String>.from(_desktopActionHotkeys),
       desktopSongHotkeys: Map<String, String>.from(_desktopSongHotkeys),
       desktopOrderSetHotkeys: Map<String, String>.from(_desktopOrderSetHotkeys),
@@ -4584,7 +4590,12 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
 
   Future<bool> _applySettingsSafely(AppSettings updated) async {
     try {
-      await widget.onApply(updated);
+      final session = MiracastSession.instance;
+      await widget.onApply(
+        session.isAndroid && session.available
+            ? updated.copyWith(androidExternalDisplayEnabled: session.enabled)
+            : updated,
+      );
       return true;
     } catch (error, stackTrace) {
       debugPrint('Settings apply failed: $error');

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/file_system_provider.dart';
+import 'download_transaction.dart';
 
 class DtxDownloadItem {
   const DtxDownloadItem({
@@ -242,27 +243,34 @@ class DtxDownloadService {
         continue;
       }
 
-      await prefs.remove('$_stampPrefix${item.fileName}');
-      await _downloadOne(
-        item: _RemoteDtx(
-          fileName: item.fileName,
-          timestamp: item.timestamp,
-          size: item.size,
-          group: item.group,
-          order: item.order,
-          longName: item.longName,
-          shortName: item.shortName,
-        ),
-        targetFile: local,
-        currentFile: i + 1,
-        totalFiles: updates.length,
-        onProgress: onProgress,
-      );
-      await prefs.setString('$_stampPrefix${item.fileName}', item.timestamp);
+      await DownloadTransaction.run(targetDir, (transaction) async {
+        await _downloadOne(
+          item: _RemoteDtx(
+            fileName: item.fileName,
+            timestamp: item.timestamp,
+            size: item.size,
+            group: item.group,
+            order: item.order,
+            longName: item.longName,
+            shortName: item.shortName,
+          ),
+          targetFile: transaction.staged(item.fileName),
+          currentFile: i + 1,
+          totalFiles: updates.length,
+          onProgress: onProgress,
+        );
+        await transaction.publish([item.fileName]);
+      });
+      if (!await prefs.setString(
+        '$_stampPrefix${item.fileName}',
+        item.timestamp,
+      )) {
+        throw StateError(
+          'Could not save the download version for ${item.fileName}',
+        );
+      }
       downloaded++;
     }
-
-    await FileSystemProvider.persistWebFileSystem();
 
     return DtxDownloadSummary(downloaded: downloaded, skipped: skipped);
   }
@@ -289,7 +297,7 @@ class DtxDownloadService {
       await prefs.remove('$_stampPrefix$name');
     }
 
-    await FileSystemProvider.persistWebFileSystem();
+    if (deleted > 0) await FileSystemProvider.persistWebFileSystem();
 
     return deleted;
   }
@@ -411,7 +419,7 @@ class DtxDownloadService {
       );
     }
 
-    await targetFile.writeAsBytes(bytes);
+    await targetFile.writeAsBytes(bytes, flush: true);
   }
 }
 

@@ -87,11 +87,11 @@ azt, aki hozzáfér a beállításokhoz, vissza tudja olvasni.
 
 ## Vetítés Miracast-kijelzőre
 
-A **Miracast** ikon a főképernyőn, a helyi hálózatos vetítés mellett jelenik
-meg. Megnyitja ugyanazokat a vezérlőket, amelyek a **Beállítások** → **Vetítés**
-szakaszban is elérhetők. Az ikon szürke kikapcsolt állapotban vagy kapcsolat
-nélkül, sárga a kapcsolat felépítése közben, zöld aktív kapcsolatnál és piros
-hiba esetén. Az engedélyező kapcsoló mellett ugyanaz a gomb szolgál
+A **Beállítások** → **Helyi hálózat** szakaszban kapcsold be a
+**Miracast engedélyezése** kapcsolót. Ekkor a főképernyő felső eszköztárában,
+a nézetmód mellett megjelenik a **Miracast** ikon, amely közvetlenül
+megnyitja a Miracast vezérlőit. Az ikon szürke kapcsolat nélkül, sárga
+a kapcsolat felépítése közben, zöld aktív kapcsolatnál és piros hiba esetén. Az engedélyező kapcsoló mellett ugyanaz a gomb szolgál
 csatlakoztatásra vagy leválasztásra, a kapcsolat állapotától függően.
 
 A Diatár megjegyzi az utolsó aktív vevőt. Windowson és Androidon a vetítés

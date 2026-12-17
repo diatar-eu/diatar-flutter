@@ -261,7 +261,9 @@ class DtxOrderStore {
   Future<void> saveDisabled(Set<String> disabled) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final List<String> sorted = disabled.toList()..sort();
-    await prefs.setStringList(_kDisabledSongbooks, sorted);
+    if (!await prefs.setStringList(_kDisabledSongbooks, sorted)) {
+      throw StateError('Could not save the excluded songbooks');
+    }
   }
 
   Future<void> saveCurrentCustomOrder(

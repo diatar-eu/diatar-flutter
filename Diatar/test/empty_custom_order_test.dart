@@ -166,6 +166,89 @@ void main() {
     },
   );
 
+  for (final withBooks in <bool>[false, true]) {
+    testWidgets('books view keeps empty selectors with DTX: $withBooks', (
+      tester,
+    ) async {
+      tester.view.physicalSize = withBooks
+          ? const Size(1000, 700)
+          : const Size(450, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = DiatarMainController()
+        ..books = withBooks ? _books : const <DtxBook>[];
+      addTearDown(controller.dispose);
+      final l10n = await AppLocalizations.delegate.load(const Locale('hu'));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('hu'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DiatarHomePage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Finder selector(String label) => find.byWidgetPredicate(
+        (widget) =>
+            widget is InputDecorator && widget.decoration.labelText == label,
+      );
+      void expectSelector(String label, {required bool empty}) {
+        final field = selector(label);
+        expect(field, findsOneWidget);
+        expect(tester.getSize(field).height, greaterThan(0));
+        expect(tester.widget<InputDecorator>(field).isEmpty, empty);
+        expect(
+          find.descendant(of: field, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+
+      void expectBlankPreview() {
+        final preview = tester.widget<CustomPaint>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CustomPaint && widget.painter is ProjectorPainter,
+          ),
+        );
+        final painter = preview.painter! as ProjectorPainter;
+        final record = (painter.frame as TextFrame).record;
+        expect(record.title, isEmpty);
+        expect(record.lines, <String>['']);
+      }
+
+      expectSelector(l10n.bookLabel, empty: !withBooks);
+      expectSelector(l10n.songLabel, empty: !withBooks);
+      expectSelector(l10n.verseLabel, empty: !withBooks);
+      if (!withBooks) expectBlankPreview();
+
+      await controller.createCustomOrderSet('Empty');
+      await tester.pumpAndSettle();
+
+      expectSelector(l10n.bookLabel, empty: false);
+      expectSelector(l10n.songLabel, empty: true);
+      expectSelector(l10n.verseLabel, empty: true);
+      expect(find.text('Empty'), findsOneWidget);
+      expectBlankPreview();
+      expect(controller.customOrder, isEmpty);
+
+      if (!withBooks) {
+        await controller.createCustomOrderSet('Another order');
+        await tester.pumpAndSettle();
+        await tester.tap(selector(l10n.bookLabel));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Empty'));
+        await tester.pumpAndSettle();
+
+        expect(controller.suggestedCustomOrderBaseName, 'Empty');
+        expectSelector(l10n.songLabel, empty: true);
+        expectSelector(l10n.verseLabel, empty: true);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final size in <Size>[const Size(1000, 700), const Size(450, 800)]) {
     testWidgets('empty order preview and list layout at $size', (tester) async {
       tester.view.physicalSize = size;

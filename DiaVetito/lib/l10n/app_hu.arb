@@ -77,11 +77,10 @@
     }
   },
   "settingsGeneralTitle": "Általános",
-  "settingsGeneralSubtitle": "Nyelv: {language}, Autostart: {autostart}",
+  "settingsGeneralSubtitle": "Nyelv: {language}",
   "@settingsGeneralSubtitle": {
     "placeholders": {
-      "language": {},
-      "autostart": {}
+      "language": {}
     }
   },
   "systemActionsTitle": "Rendszer műveletek",
@@ -128,7 +127,12 @@
   "clipBottom": "Alsó",
   "borderToClip": "Margok a vezérlőtől (Border2Clip)",
   "mirror": "Tükrözés",
-  "autoBootIndicator": "Automatikus indítás (jelző)",
+  "autostartAtLogin": "Automatikus indítás bejelentkezéskor",
+  "autostartApprovalRequired": "Engedélyezd a bejelentkezési elemet a macOS Rendszerbeállításokban.",
+  "autostartAtBoot": "Automatikus indítás az eszköz bekapcsolásakor",
+  "autostartAtBootHint": "Csak akkor működik, ha az eszköz engedélyezi az alkalmazások automatikus megnyitását.",
+  "autostartErrorTitle": "Beállítási hiba",
+  "autostartError": "Az automatikus indítás beállítása nem érhető el vagy nem módosítható.",
   "rotationLabel": "Forgatás",
   "uiLanguage": "Felhasználói felület nyelve",
   "languageSystem": "Rendszer alapértelmezett",

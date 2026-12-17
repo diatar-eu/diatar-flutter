@@ -330,7 +330,6 @@ class SettingsStore {
       wolTargets: wolTargets,
       wolBroadcastAddress: wolBroadcastAddress,
       wolPort: wolPort,
-      boot: false,
       borderToClip: false,
       clipL: 0,
       clipR: 0,

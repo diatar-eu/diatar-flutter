@@ -405,27 +405,11 @@ jobs:
         env:
           FLUTTER_VERSION: '3.47.4'
         run: |
-          $baseUrl = 'https://storage.googleapis.com/flutter_infra_release/releases'
-          $manifest = Invoke-RestMethod "$baseUrl/releases_windows.json"
-          $sdk = $manifest.releases | Where-Object {
-            $_.channel -eq 'stable' -and $_.version -eq $env:FLUTTER_VERSION -and
-              $_.dart_sdk_arch -eq 'x64'
-          } | Select-Object -First 1
-          if (-not $sdk.sha256) { throw 'Flutter Windows x64 release not found.' }
-
-          $archive = Join-Path $env:RUNNER_TEMP 'flutter-windows.zip'
-          curl.exe --fail --location --retry 3 "$baseUrl/$($sdk.archive)" --output $archive
-          if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK download failed.' }
-          if ((Get-FileHash -LiteralPath $archive).Hash -ne $sdk.sha256) {
-            throw 'Flutter SDK SHA-256 mismatch.'
-          }
+          $archive = Join-Path $env:RUNNER_TEMP 'flutter.zip'
+          Invoke-WebRequest "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$($env:FLUTTER_VERSION)-stable.zip" -OutFile $archive
           tar.exe -xf $archive -C $env:RUNNER_TEMP
-          if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK extraction failed.' }
-
-          $flutterBin = Join-Path $env:RUNNER_TEMP 'flutter/bin'
-          if (-not (Test-Path (Join-Path $flutterBin 'flutter.bat'))) {
-            throw 'Flutter SDK is missing flutter.bat.'
-          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $flutterBin = Join-Path $env:RUNNER_TEMP 'flutter\bin'
           $flutterBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Enable Windows Desktop
@@ -933,6 +917,10 @@ jobs:
         with:
           name: Diatar-windows-installer
           path: deploy/downloads/Windows
+
+      - name: Publish optional Flatpak installer
+        if: needs.build-flatpak.result == 'success'
+        run: cp tools/install-diatar-flatpak.sh deploy/downloads/install-diatar-flatpak.sh
 
       - name: Publish stable Windows installer download beside the ZIP
         if: needs.build-windows-installer.result == 'success'

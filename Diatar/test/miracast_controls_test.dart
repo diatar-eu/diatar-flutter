@@ -36,22 +36,38 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: Locale('en'),
-          home: Scaffold(body: MiracastStatusButton()),
+          home: Scaffold(
+            body: Column(
+              children: [MiracastStatusButton(), MiracastSettings()],
+            ),
+          ),
         ),
       );
       final statusIcon = find.byIcon(Icons.cast_connected);
-      expect(tester.widget<Icon>(statusIcon).color, Colors.grey);
-      await tester.tap(statusIcon);
-      await tester.pumpAndSettle();
-      expect(find.text('Connect Miracast'), findsOneWidget);
-      expect(find.text('Disconnect'), findsNothing);
+      expect(find.byType(MiracastStatusButton), findsOneWidget);
+      expect(statusIcon, findsNothing);
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Connect Miracast'));
+      expect(tester.widget<Icon>(statusIcon).color, Colors.grey);
+
+      await tester.tap(statusIcon);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      final connect = find.descendant(
+        of: sheet,
+        matching: find.text('Connect Miracast'),
+      );
+      final disconnect = find.descendant(
+        of: sheet,
+        matching: find.text('Disconnect'),
+      );
+      expect(connect, findsOneWidget);
+      expect(disconnect, findsNothing);
+      await tester.tap(connect);
       await tester.pumpAndSettle();
 
-      expect(find.text('Connect Miracast'), findsNothing);
-      expect(find.text('Disconnect'), findsOneWidget);
+      expect(connect, findsNothing);
+      expect(disconnect, findsOneWidget);
       expect(
         tester
             .widgetList<Icon>(statusIcon)
@@ -60,7 +76,8 @@ void main() {
       );
       await session.setEnabled(false);
       await tester.pumpAndSettle();
-      expect(find.text('Connect Miracast'), findsOneWidget);
+      expect(connect, findsOneWidget);
+      expect(statusIcon, findsNothing);
     },
     variant: const TargetPlatformVariant(<TargetPlatform>{
       TargetPlatform.windows,
