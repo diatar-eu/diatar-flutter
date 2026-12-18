@@ -85,6 +85,42 @@ Ha a gépen nincs elérhető biztonságos tár, a program ezt jelzi a beállít�
 és ilyenkor a jelszó titkosítva, de a beállítások fájlában marad — ilyenkor
 azt, aki hozzáfér a beállításokhoz, vissza tudja olvasni.
 
+## Vetítés Miracast-kijelzőre
+
+A **Beállítások** → **Helyi hálózat** szakaszban kapcsold be a
+**Miracast engedélyezése** kapcsolót. Ekkor a főképernyő felső eszköztárában,
+a nézetmód mellett megjelenik a **Miracast** ikon, amely közvetlenül
+megnyitja a Miracast vezérlőit. Az ikon szürke kapcsolat nélkül, sárga
+a kapcsolat felépítése közben, zöld aktív kapcsolatnál és piros hiba esetén. Az engedélyező kapcsoló mellett ugyanaz a gomb szolgál
+csatlakoztatásra vagy leválasztásra, a kapcsolat állapotától függően.
+
+A Diatár megjegyzi az utolsó aktív vevőt. Windowson és Androidon a vetítés
+akkor folytatódhat automatikusan, amikor az operációs rendszer ismét átadja a
+vevőt. Linuxon a Diatár induláskor megkeresi a legutóbbi vevőt, és elindítja
+a csatlakozást, ha elérhető. A rendszer kérhet jóváhagyást a csatlakozáshoz
+vagy a megosztáshoz. A Diatárban indított leválasztás és a Miracast
+kikapcsolása törli a megjegyzett vevőt.
+
+- **Androidon** a rendszernek külön prezentációs kijelzőként kell átadnia
+  a tévét. Ha jóváhagyás szükséges az átadott kijelzőhöz, nyomd meg egyszer
+  a **Miracast csatlakoztatása** gombot. A kijelzett felbontás a kapcsolat
+  Android által jelentett üzemmódjához tartozik, és eltérhet a tévé panelének
+  felbontásától.
+- **Windowson** a Miracasthoz kiterjesztett asztal szükséges. Ha a Windows
+  tükrözést állít be, a Diatár megpróbál kiterjesztett módra váltani. Ha ez
+  nem sikerül, a Windows kijelzőbeállításainál válaszd a **Kiterjesztés** módot.
+  A Miracast kikapcsolása bezárja a vezeték nélküli vetítőablakot.
+- **Linuxon** a csatlakoztatáskor a Diatár az elérhető Wi-Fi Direct
+  képvevőket listázza. A rendszer megosztási párbeszédében válaszd az
+  **Ablakok** listát, majd a **Diatár vetítőablakot**.
+  A kísérleti funkcióhoz NetworkManager által kezelt Wi-Fi Direct adapter,
+  PipeWire, ablakmegosztást támogató képernyőmegosztási portál és a GNOME
+  Network Displays 0.99.0 küldőprogramja szükséges
+  (`/usr/libexec/gnome-network-displays-stream`). A lehetőség akkor jelenik
+  meg, ha ezek a feltételek teljesülnek.
+- **macOS-en, iOS-en, iPadOS-en és böngészőben** a Miracast-opció rejtve marad.
+  Az Apple-eszközökön a DiaVetítő TCP/IP- és MQTT-vetítési módjai használhatók.
+
 ## Asztali vetítőablak
 
 Asztali környezetben (macOS, Windows, Linux) külön ablakban is vetíthetsz.

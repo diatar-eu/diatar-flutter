@@ -11,6 +11,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../core/hotkeys/desktop_hotkey_dispatch.dart';
+import 'android_projector_bridge.dart';
 
 class DesktopProjectorBridge {
   DesktopProjectorBridge._();
@@ -35,10 +36,14 @@ class DesktopProjectorBridge {
   bool _starting = false;
   bool _enabled = false;
   bool _controlHidden = false;
-  Future<void> _settingsTransition = Future<void>.value();
+  Future<void>? _settingsTransition;
   Future<void>? _recovery;
   StreamSubscription<void>? _windowsChangedSubscription;
   AppSettings _lastSettings = const AppSettings();
+  AppSettings _configuredSettings = const AppSettings();
+  bool _windowsWirelessSession = false;
+  String? _wirelessDisplayName;
+  String? _linuxShareTitle;
 
   /// Akkor hívódik meg, ha a vezérlő ablakot külső esemény (pl. a vetítő
   /// ablakba való kattintás) hozza vissza. A controller ezen keresztül
@@ -71,8 +76,10 @@ class DesktopProjectorBridge {
       _isLinux && Platform.environment['DIATAR_DISABLE_IMPELLER'] == '1';
 
   Future<void> start(AppSettings settings) async {
+    await AndroidProjectorBridge.instance.start(settings);
     _enabled = _isDesktopPlatform() && settings.desktopProjectorEnabled;
     _lastSettings = settings;
+    _configuredSettings = settings;
     _listenToWindowChanges();
     if (!_enabled) {
       await _closeProjectorWindowsBestEffort();
@@ -172,15 +179,71 @@ class DesktopProjectorBridge {
     }
   }
 
-  Future<void> updateSettings(AppSettings settings) async {
-    _settingsTransition = _settingsTransition.then(
-      (_) => _updateSettingsCore(settings),
-      onError: (_) => _updateSettingsCore(settings),
-    );
-    return _settingsTransition;
+  Future<void> updateSettings(AppSettings settings) => _queueSettings(() async {
+    if (_wirelessDisplayName == null &&
+        (_configuredSettings.desktopProjectorEnabled !=
+                settings.desktopProjectorEnabled ||
+            _configuredSettings.desktopProjectorMonitor !=
+                settings.desktopProjectorMonitor)) {
+      _windowsWirelessSession = false;
+    }
+    _configuredSettings = settings;
+    await AndroidProjectorBridge.instance.updateSettings(settings);
+    await _applyDesktopSettings();
+  });
+
+  Future<void> updateWindowsWirelessDisplay(String? displayName) =>
+      _queueSettings(() async {
+        _windowsWirelessSession = true;
+        _wirelessDisplayName = displayName;
+        await _applyDesktopSettings();
+      });
+
+  Future<void> setLinuxShareWindow(String? title) => _queueSettings(() async {
+    _linuxShareTitle = title;
+    await _applyDesktopSettings();
+    if (title == null) {
+      return;
+    }
+    final Map<String, Object?> payload = await _relocationPayload();
+    for (int attempt = 0; attempt < 20; attempt++) {
+      try {
+        final bool? visible = await _channel
+            .invokeMethod<bool>('relocate', payload)
+            .timeout(_windowOpTimeout);
+        if (visible == true) {
+          return;
+        }
+      } catch (_) {
+        // The projector engine may still be starting.
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    throw StateError('The projector window did not become available');
+  });
+
+  Future<void> _queueSettings(Future<void> Function() update) {
+    final Future<void> pending = _settingsTransition ?? Future<void>.value();
+    late final Future<void> transition;
+    transition = pending
+        .then((_) => update(), onError: (_) => update())
+        .whenComplete(() {
+          if (identical(_settingsTransition, transition)) {
+            _settingsTransition = null;
+          }
+        });
+    _settingsTransition = transition;
+    return transition;
   }
 
-  Future<void> _updateSettingsCore(AppSettings settings) async {
+  Future<void> _applyDesktopSettings() async {
+    final AppSettings settings = _windowsWirelessSession
+        ? _configuredSettings.copyWith(
+            desktopProjectorEnabled: _wirelessDisplayName != null,
+          )
+        : _linuxShareTitle != null
+        ? _configuredSettings.copyWith(desktopProjectorEnabled: true)
+        : _configuredSettings;
     final bool newEnabled =
         _isDesktopPlatform() && settings.desktopProjectorEnabled;
     _lastSettings = settings;
@@ -197,10 +260,7 @@ class DesktopProjectorBridge {
       }
       await _adoptExistingProjectorWindow();
       await _invoke('settings', settings.toMap(), cache: () {});
-      await _invoke('relocate', <String, Object?>{
-        'monitor': settings.desktopProjectorMonitor,
-        'mainMonitor': await _currentDisplayIndex(),
-      }, cache: () {});
+      await _relocateProjector();
       final Uint8List? lastTextBytes = _lastTextBytes;
       if (_hasText && lastTextBytes != null) {
         await _sendTextToProjector(lastTextBytes);
@@ -214,6 +274,7 @@ class DesktopProjectorBridge {
       await _adoptExistingProjectorWindow();
       await _ensureProjectorWindow();
       await _invoke('settings', settings.toMap(), cache: () {});
+      await _relocateProjector();
       unawaited(_retryReplayPending());
     } else {
       // Az `_enabled` jelzőt azonnal lekapcsoljuk, hogy bármely közben futó
@@ -221,11 +282,38 @@ class DesktopProjectorBridge {
       _enabled = false;
       // Kikapcsoláskor előbb visszaállítjuk a vezérlő ablakot (ha épp
       // el volt rejtve), majd elrejtjük a vetítőablakot.
+      if (_windowsWirelessSession || _isLinux) {
+        await _suspendProjectorPlacement();
+      }
       await _restoreControlWindow();
       await _closeWindow();
       await _closeProjectorWindowsBestEffort();
     }
   }
+
+  Future<void> _suspendProjectorPlacement() async {
+    try {
+      await _channel
+          .invokeMethod<void>('suspend_placement')
+          .timeout(_windowOpTimeout);
+    } catch (_) {
+      // The native window will still be hidden if its Dart engine is busy.
+    }
+  }
+
+  Future<void> _relocateProjector() async {
+    await _invoke('relocate', await _relocationPayload(), cache: () {});
+  }
+
+  Future<Map<String, Object?>> _relocationPayload() async => <String, Object?>{
+    'monitor': _lastSettings.desktopProjectorMonitor,
+    // A Miracast window targets an exact Windows monitor by device name.
+    'mainMonitor': _wirelessDisplayName == null
+        ? await _currentDisplayIndex()
+        : -1,
+    'wirelessDisplayName': _wirelessDisplayName,
+    'linuxShareTitle': _linuxShareTitle,
+  };
 
   /// A vetítőablakot elrejti (nem zárja be).
   ///
@@ -259,9 +347,6 @@ class DesktopProjectorBridge {
     required bool showing,
     required int wordToHighlight,
   }) async {
-    if (!_enabled) {
-      return;
-    }
     _lastGlobals = globals.copyWith(
       projecting: showing,
       wordToHighlight: wordToHighlight,
@@ -271,6 +356,10 @@ class DesktopProjectorBridge {
       projecting: showing,
       wordToHighlight: wordToHighlight,
     );
+    await AndroidProjectorBridge.instance.sendState(body);
+    if (!_enabled) {
+      return;
+    }
     _lastStateBytes = body;
     _hasState = true;
     await _invoke('state', body, cache: () {});
@@ -284,10 +373,11 @@ class DesktopProjectorBridge {
     required String title,
     required List<String> lines,
   }) async {
+    final Uint8List body = encodeTextRecord(title: title, lines: lines);
+    await AndroidProjectorBridge.instance.sendText(body);
     if (!_enabled) {
       return;
     }
-    final Uint8List body = encodeTextRecord(title: title, lines: lines);
     _lastTextBytes = body;
     _hasText = true;
     _lastRenderedTextBytes = null;
@@ -296,20 +386,22 @@ class DesktopProjectorBridge {
   }
 
   Future<void> sendPic(Uint8List bytes, {String ext = ''}) async {
+    final Uint8List body = encodeImageRecord(bytes: bytes, ext: ext);
+    await AndroidProjectorBridge.instance.sendPic(body);
     if (!_enabled) {
       return;
     }
-    final Uint8List body = encodeImageRecord(bytes: bytes, ext: ext);
     _lastPicBytes = body;
     _hasPic = true;
     await _invoke('pic', body, cache: () {});
   }
 
   Future<void> sendBlank(Uint8List bytes, {String ext = ''}) async {
+    final Uint8List body = encodeImageRecord(bytes: bytes, ext: ext);
+    await AndroidProjectorBridge.instance.sendBlank(body);
     if (!_enabled) {
       return;
     }
-    final Uint8List body = encodeImageRecord(bytes: bytes, ext: ext);
     _lastBlankBytes = body;
     _hasBlank = true;
     await _invoke('blank', body, cache: () {});
@@ -500,8 +592,10 @@ class DesktopProjectorBridge {
   }
 
   Future<void> dispose() async {
+    await _settingsTransition?.catchError((Object _) {});
     await _windowsChangedSubscription?.cancel();
     _windowsChangedSubscription = null;
+    await AndroidProjectorBridge.instance.dispose();
     await _closeWindow();
     await _controlChannel.setMethodCallHandler(null);
     _enabled = false;
@@ -651,6 +745,30 @@ class DesktopProjectorBridge {
     if (displays.isEmpty) {
       return ui.Size.zero;
     }
+    if (_linuxShareTitle != null) {
+      try {
+        final Object? size = await _channel
+            .invokeMethod<Object?>('share_size', null)
+            .timeout(_windowOpTimeout);
+        if (size is List && size.length == 2) {
+          return ui.Size(
+            (size[0] as num).toDouble(),
+            (size[1] as num).toDouble(),
+          );
+        }
+      } catch (_) {
+        // Fall back to the current display dimensions.
+      }
+    }
+    final String? wirelessDisplayName = _wirelessDisplayName;
+    if (wirelessDisplayName != null) {
+      for (final Display display in displays) {
+        if (display.name == wirelessDisplayName) {
+          return display.size;
+        }
+      }
+      return ui.Size.zero;
+    }
     final List<Display> sorted = List<Display>.from(displays)
       ..sort((Display a, Display b) {
         final double ax = a.visiblePosition?.dx ?? 0;
@@ -671,13 +789,12 @@ class DesktopProjectorBridge {
       return;
     }
     await _adoptExistingProjectorWindow();
-    if (_windowController != null) {
-      await _invoke('settings', _lastSettings.toMap(), cache: () {});
-      await _replayPending();
-      return;
-    }
     await _ensureProjectorWindow();
     await _invoke('settings', _lastSettings.toMap(), cache: () {});
+    if (_wirelessDisplayName != null || _linuxShareTitle != null) {
+      await _relocateProjector();
+    }
+    await _replayPending();
   }
 
   /// A helyreállítást sorosítja, hogy egy hiba se indítson több párhuzamos
@@ -697,7 +814,9 @@ class DesktopProjectorBridge {
     }
     _starting = true;
     try {
-      final int mainMonitor = await _currentDisplayIndex();
+      final int mainMonitor = _wirelessDisplayName == null
+          ? await _currentDisplayIndex()
+          : -1;
       _windowController = await WindowController.create(
         WindowConfiguration(
           hiddenAtLaunch: true,
@@ -705,13 +824,17 @@ class DesktopProjectorBridge {
             'businessId': _businessId,
             'monitor': _lastSettings.desktopProjectorMonitor,
             'mainMonitor': mainMonitor,
+            'wirelessDisplayName': _wirelessDisplayName,
+            'linuxShareTitle': _linuxShareTitle,
           }),
         ),
       );
       if (_windowController == null) {
         return;
       }
-      await _windowController?.show();
+      if (_wirelessDisplayName == null && _linuxShareTitle == null) {
+        await _windowController?.show();
+      }
       unawaited(_retryReplayPending());
     } finally {
       _starting = false;
@@ -732,7 +855,9 @@ class DesktopProjectorBridge {
       }
       final WindowController adopted = projectors.last;
       _windowController = adopted;
-      await adopted.show().timeout(_windowOpTimeout);
+      if (_wirelessDisplayName == null && _linuxShareTitle == null) {
+        await adopted.show().timeout(_windowOpTimeout);
+      }
       for (int i = 0; i < projectors.length - 1; i++) {
         unawaited(_closeWindowControllerBestEffort(projectors[i]));
       }

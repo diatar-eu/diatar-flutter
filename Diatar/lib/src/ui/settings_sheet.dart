@@ -24,6 +24,8 @@ import '../l10n/l10n.dart';
 import '../services/mqtt_user_api_service.dart';
 import '../services/export_import_service.dart';
 import '../services/desktop_projector_bridge.dart';
+import '../services/miracast_session.dart';
+import 'miracast_controls.dart';
 import '../services/external_command_service.dart';
 import '../services/macos_file_panels.dart';
 import '../services/blank_image_storage.dart';
@@ -1762,6 +1764,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               ),
             ],
           ],
+          const MiracastSettings(),
         ];
       },
     );
@@ -4175,17 +4178,40 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             onChanged: (int? v) => setBoth(() => _projBlankTrans = v ?? 0),
           ),
           if (_isDesktopPlatform()) ...<Widget>[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _desktopProjectorEnabled,
-              onChanged: (bool v) =>
-                  setBoth(() => _desktopProjectorEnabled = v),
-              title: Text(l10n.projectorEnabled),
-              subtitle: Text(l10n.projectorEnabledHint),
+            ListenableBuilder(
+              listenable: MiracastSession.instance,
+              builder: (context, child) {
+                final session = MiracastSession.instance;
+                return SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _desktopProjectorEnabled || session.usesDesktopProjector,
+                  onChanged: (value) async {
+                    setBoth(() => _desktopProjectorEnabled = value);
+                    if (!value && session.usesDesktopProjector) {
+                      try {
+                        await session.setEnabled(false);
+                      } catch (_) {
+                        if (context.mounted) {
+                          await showSettingsErrorDialog(context, l10n.miracastError);
+                        }
+                      }
+                    }
+                  },
+                  title: Text(l10n.projectorEnabled),
+                  subtitle: Text(l10n.projectorEnabledHint),
+                );
+              },
             ),
-            _MonitorSelector(
-              value: _desktopProjectorMonitor,
-              onChanged: (int v) => setBoth(() => _desktopProjectorMonitor = v),
+            ListenableBuilder(
+              listenable: MiracastSession.instance,
+              builder: (context, child) =>
+                  MiracastSession.instance.usesWindowsDisplay
+                  ? const SizedBox.shrink()
+                  : child!,
+              child: _MonitorSelector(
+                value: _desktopProjectorMonitor,
+                onChanged: (int v) => setBoth(() => _desktopProjectorMonitor = v),
+              ),
             ),
           ],
           SwitchListTile(
@@ -4564,7 +4590,12 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
 
   Future<bool> _applySettingsSafely(AppSettings updated) async {
     try {
-      await widget.onApply(updated);
+      final session = MiracastSession.instance;
+      await widget.onApply(
+        session.isAndroid && session.available
+            ? updated.copyWith(androidExternalDisplayEnabled: session.enabled)
+            : updated,
+      );
       return true;
     } catch (error, stackTrace) {
       debugPrint('Settings apply failed: $error');
@@ -5178,7 +5209,10 @@ class _RegistrationInputDialogState extends State<_RegistrationInputDialog> {
 /// A vetítőablak megjelenítendő kijelzőjének kiválasztója.
 /// -1: automatikus (utolsó/jobb szélső kijelző), egyébként a kijelző indexe.
 class _MonitorSelector extends StatefulWidget {
-  const _MonitorSelector({required this.value, required this.onChanged});
+  const _MonitorSelector({
+    required this.value,
+    required this.onChanged,
+  });
 
   final int value;
   final ValueChanged<int> onChanged;
@@ -5233,7 +5267,10 @@ class _MonitorSelectorState extends State<_MonitorSelector> {
     }
 
     return DropdownButtonFormField<int>(
-      initialValue: widget.value,
+      key: ValueKey((widget.value, _displays.length)),
+      initialValue: widget.value >= 0 && widget.value < _displays.length
+          ? widget.value
+          : -1,
       decoration: InputDecoration(labelText: l10n.projectorMonitor),
       items: items,
       onChanged: (int? v) => widget.onChanged(v ?? -1),

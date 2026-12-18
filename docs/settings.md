@@ -107,6 +107,7 @@ amikor a vezérlőablak rejtve van.
 
 - **TCP kliens** — be/ki kapcsoló
 - **Célpontok** — IP cím és port lista (soronként)
+- **Miracast** — engedélyezés, csatlakozás és leválasztás a támogatott rendszereken. [Miracast-vetítés](projection.md#vetites-miracast-kijelzore)
 
 ## Színek
 

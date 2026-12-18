@@ -24,6 +24,7 @@ import '../utils/custom_entry_labels.dart';
 import '../utils/file_system_provider.dart';
 import '../utils/friendly_path.dart';
 import 'settings_sheet.dart';
+import 'miracast_controls.dart';
 import 'custom_order_editor_sheet.dart';
 import 'download_error_dialog.dart';
 import 'merge_indicator.dart';
@@ -727,6 +728,7 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
             ],
         icon: Icon(modeIcon),
       ),
+      const MiracastStatusButton(),
       IconButton(
         tooltip: l10n.searchLabel,
         onPressed: () => _openSearchSheet(context),
@@ -1236,8 +1238,13 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                 child: Row(
                   children: <Widget>[
                     const SizedBox(width: 16),
-                    Text(l10n.appTitle, style: theme.textTheme.titleMedium),
-                    const Spacer(),
+                    Expanded(
+                      child: Text(
+                        l10n.appTitle,
+                        style: theme.textTheme.titleMedium,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     ..._buildAppBarActions(
                       context,
                       l10n,
