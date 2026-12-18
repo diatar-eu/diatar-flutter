@@ -116,14 +116,14 @@ Map<String, List<DesktopHotkeyCommand>> desktopHotkeyConflicts({
 /// alapján.
 ///
 /// A sorrend megegyezik a vezérlőablakéval: művelet -> dal -> sorrend-készlet.
-/// A gépelés (szövegmező) kiszűrése a hívó felelőssége.
+/// A gépelés (szövegmező) kiszűrése és az ismétlések kezelése a hívó felelőssége.
 DesktopHotkeyCommand? desktopHotkeyCommandForEvent(
   KeyEvent event, {
   required Map<String, String> actionHotkeys,
   required Map<String, String> songHotkeys,
   required Map<String, String> orderSetHotkeys,
 }) {
-  if (event is! KeyDownEvent) {
+  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
     return null;
   }
 

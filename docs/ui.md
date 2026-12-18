@@ -30,6 +30,9 @@ A jobb oldalon megjelenik a kiválasztott versszak szövege. A középen és len
 ### Diasor mód
 
 Itt láthatod az aktuális diasort és a műveletgombokat.
+A diasorban az aktuális diát a kijelölt sor jelzi. A léptető gyorsbillentyűk
+nem mozgatják külön a billentyűzetfókuszt; a vezérlők között a **Tab** billentyűvel
+léphetsz.
 
 ### Vetítés mód
 

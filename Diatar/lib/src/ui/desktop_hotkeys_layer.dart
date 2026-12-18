@@ -24,12 +24,13 @@ class _DesktopHotkeysLayerState extends State<DesktopHotkeysLayer> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    // Consume shortcuts before Flutter can also move the widget focus.
+    FocusManager.instance.addEarlyKeyEventHandler(_onKeyEvent);
   }
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_onKeyEvent);
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKeyEvent);
     super.dispose();
   }
 
@@ -38,12 +39,11 @@ class _DesktopHotkeysLayerState extends State<DesktopHotkeysLayer> {
     return widget.child;
   }
 
-  bool _onKeyEvent(KeyEvent event) {
+  KeyEventResult _onKeyEvent(KeyEvent event) {
     if (!_supportsMainWindowHotkeys() ||
-        event is! KeyDownEvent ||
         !_isCurrentRoute() ||
         _isTypingIntoTextField()) {
-      return false;
+      return KeyEventResult.ignored;
     }
 
     final AppSettings settings = widget.controller.settings;
@@ -54,10 +54,12 @@ class _DesktopHotkeysLayerState extends State<DesktopHotkeysLayer> {
       orderSetHotkeys: settings.desktopOrderSetHotkeys,
     );
     if (command == null) {
-      return false;
+      return KeyEventResult.ignored;
     }
-    widget.controller.runDesktopHotkeyCommand(command);
-    return true;
+    if (event is KeyDownEvent) {
+      widget.controller.runDesktopHotkeyCommand(command);
+    }
+    return KeyEventResult.handled;
   }
 
   bool _isCurrentRoute() {

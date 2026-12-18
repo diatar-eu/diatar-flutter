@@ -69,7 +69,7 @@ void main() {
     );
   });
 
-  test('ignores unbound keys and non key-down events', () {
+  test('ignores unbound keys and key-up events', () {
     expect(
       desktopHotkeyCommandForEvent(
         _down(LogicalKeyboardKey.f9),

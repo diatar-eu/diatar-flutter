@@ -8,7 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Controller extends DiatarMainController {
   int musicToggles = 0;
+  int verseAdvances = 0;
   final List<String> orderTitles = <String>[];
+
+  @override
+  void nextVerse() {
+    verseAdvances++;
+  }
 
   @override
   Future<void> toggleMusicPlayback() async {
@@ -98,6 +104,58 @@ void main() {
 
     expect(controller.showing, isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'a slide hotkey advances without moving widget focus',
+    (WidgetTester tester) async {
+      final controller = _Controller()
+        ..settings = const AppSettings(
+          desktopActionHotkeys: <String, String>{'nextVerse': 'ArrowDown'},
+        );
+      final first = FocusNode();
+      final second = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DesktopHotkeysLayer(
+            controller: controller,
+            child: Scaffold(
+              body: Column(
+                children: [
+                  ListTile(focusNode: first, onTap: () {}),
+                  ListTile(focusNode: second, onTap: () {}),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      first.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(controller.verseAdvances, 1);
+      expect(first.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(controller.verseAdvances, 1);
+      expect(first.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(second.hasPrimaryFocus, isTrue);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
 
   testWidgets('does not handle hotkeys while typing', (
     WidgetTester tester,
