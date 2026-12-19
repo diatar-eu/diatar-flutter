@@ -2,6 +2,9 @@
 
 A Diatár többféle módon küldheti a diákat a vetítőre.
 
+A DiaVetítő nyitólogója és verziófelirata a rendelkezésre álló helyhez igazodik,
+függetlenül a vetített diák címméretétől.
+
 ## TCP/IP (helyi hálózat)
 
 A vetítő és a kontroller azonos helyi hálózaton kell, hogy legyen.

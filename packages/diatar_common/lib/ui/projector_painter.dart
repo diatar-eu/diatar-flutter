@@ -791,30 +791,21 @@ class ProjectorPainter extends CustomPainter {
     final Color bk = debugLogoBackgroundColorForPhase(phase);
     canvas.drawRect(Offset.zero & size, Paint()..color = bk);
 
-    if (globals.hideTitle) {
+    if (globals.hideTitle ||
+        size.isEmpty ||
+        (logoTitle.isEmpty && logoSubtitle.isEmpty)) {
       return;
     }
-
-    const double titleFontSizeBase = 6.4;
-    const double verFontSizeBase = 2.4;
-    const double minFontSize = 8.0;
-
-    final double titleFontSize = math
-        .max(minFontSize, globals.titleSize * titleFontSizeBase)
-        .toDouble();
-    final double verFontSize = math
-        .max(minFontSize, globals.titleSize * verFontSizeBase)
-        .toDouble();
 
     final TextPainter titlePainter = TextPainter(
       text: TextSpan(
         text: logoTitle,
-        style: TextStyle(
-          color: const Color(0xFF434ECE),
-          fontSize: titleFontSize,
+        style: const TextStyle(
+          color: Color(0xFF434ECE),
+          fontSize: 64,
           fontWeight: FontWeight.w700,
           fontStyle: FontStyle.italic,
-          shadows: const <Shadow>[
+          shadows: <Shadow>[
             Shadow(
               color: Color(0xFF404040),
               blurRadius: 10,
@@ -824,26 +815,36 @@ class ProjectorPainter extends CustomPainter {
         ),
       ),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.width * 0.9);
+    )..layout();
 
     final TextPainter verPainter = TextPainter(
       text: TextSpan(
         text: logoSubtitle,
-        style: TextStyle(color: Colors.white70, fontSize: verFontSize),
+        style: const TextStyle(color: Colors.white70, fontSize: 24),
       ),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.width * 0.9);
+    )..layout();
 
-    final Offset titlePos = Offset(
-      (size.width - titlePainter.width) / 2,
-      size.height * 0.42,
+    const double gap = 12;
+    final double top = size.height * 0.42;
+    final double width = math.max(titlePainter.width, verPainter.width);
+    final double height = titlePainter.height + gap + verPainter.height;
+    final double scale = math.min(
+      1.0,
+      math.min(size.width * 0.9 / width, (size.height * 0.95 - top) / height),
     );
-    final Offset verPos = Offset(
-      (size.width - verPainter.width) / 2,
-      titlePos.dy + titlePainter.height + 12,
+
+    canvas.save();
+    canvas.translate(size.width / 2, top);
+    canvas.scale(scale);
+    titlePainter.paint(canvas, Offset(-titlePainter.width / 2, 0));
+    verPainter.paint(
+      canvas,
+      Offset(-verPainter.width / 2, titlePainter.height + gap),
     );
-    titlePainter.paint(canvas, titlePos);
-    verPainter.paint(canvas, verPos);
+    canvas.restore();
+    titlePainter.dispose();
+    verPainter.dispose();
   }
 
   Color debugLogoBackgroundColorForPhase(int phase) {

@@ -1856,6 +1856,69 @@ void main() {
     );
   });
 
+  test(
+    'logo text fits narrow and short canvases regardless of slide title size',
+    () async {
+      Future<ByteData> renderLogo(Size size, int titleSize) async {
+        final recorder = ui.PictureRecorder();
+        ProjectorPainter(
+          frame: const LogoFrame(0),
+          globals: ProjectionGlobals(titleSize: titleSize),
+          settings: const AppSettings(),
+          logoTitle: 'Diatar Vetito',
+          logoSubtitle: '12.0 (build 158)',
+        ).paint(Canvas(recorder), size);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(
+          size.width.toInt(),
+          size.height.toInt(),
+        );
+        try {
+          return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
+      }
+
+      for (final size in [const Size(320, 690), const Size(640, 100)]) {
+        final normal = await renderLogo(size, 10);
+        final large = await renderLogo(size, 40);
+        expect(large.buffer.asUint8List(), normal.buffer.asUint8List());
+
+        final titleRows = <int>[];
+        final subtitleRows = <int>[];
+        final width = size.width.toInt();
+        bool textTouchesEdge = false;
+        for (int y = 0; y < size.height; y++) {
+          bool hasTitle = false;
+          bool hasSubtitle = false;
+          for (int x = 0; x < width; x++) {
+            final offset = (y * width + x) * 4;
+            final red = large.getUint8(offset);
+            final blue = large.getUint8(offset + 2);
+            final isTitle = blue > red + 40;
+            final isSubtitle = red > 100 && red == blue;
+            hasTitle |= isTitle;
+            hasSubtitle |= isSubtitle;
+            if ((isTitle || isSubtitle) && (x == 0 || x == width - 1)) {
+              textTouchesEdge = true;
+            }
+          }
+          if (hasTitle) titleRows.add(y);
+          if (hasSubtitle) subtitleRows.add(y);
+        }
+
+        expect(textTouchesEdge, isFalse);
+        expect(titleRows, isNotEmpty);
+        expect(titleRows.length, titleRows.last - titleRows.first + 1);
+        expect(subtitleRows, isNotEmpty);
+        expect(subtitleRows.first, greaterThan(titleRows.last));
+        expect(subtitleRows.last, lessThan(size.height * 0.95));
+      }
+    },
+  );
+
   test('plain multiline text rows never extend past the container width', () {
     final ProjectorPainter painter = ProjectorPainter(
       frame: null,
