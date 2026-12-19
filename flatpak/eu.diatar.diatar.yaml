@@ -1,6 +1,6 @@
 app-id: eu.diatar.diatar
 runtime: org.gnome.Platform
-runtime-version: '49'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 command: diatar_app
 finish-args:

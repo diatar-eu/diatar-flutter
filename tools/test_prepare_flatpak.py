@@ -50,6 +50,23 @@ class PrepareFlatpakTest(unittest.TestCase):
                 )
                 self.assertNotIn(b"\r", (destination / f"{app_id}.desktop").read_bytes())
                 self.assertFalse((destination / "bundle/lib/libdartjni.so").exists())
+                manifest = (destination / f"{app_id}.yaml").read_text()
+                self.assertIn("runtime: org.gnome.Platform\n", manifest)
+                self.assertIn("runtime-version: '51'\n", manifest)
+                self.assertIn("sdk: org.gnome.Sdk\n", manifest)
+
+    def test_workflow_installs_matching_runtime_and_sdk(self):
+        workflow = (
+            Path(__file__).resolve().parent.parent
+            / ".github"
+            / "workflows"
+            / "flatpak.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "flatpak --user install -y --noninteractive flathub "
+            "org.gnome.Platform//51 org.gnome.Sdk//51",
+            workflow,
+        )
 
     def test_rejects_missing_release_library_and_invalid_version(self):
         for options in ({"include_library": False}, {"version": "main"}):

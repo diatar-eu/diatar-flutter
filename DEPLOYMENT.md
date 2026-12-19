@@ -12,7 +12,7 @@ bundle on the stable Flatpak branch; no Flutter SDK or network-dependent
 
 The manifests and desktop/AppStream metadata live in `flatpak/`.
 `tools/prepare-flatpak.py` reads the version and icon from the built Flutter
-assets and injects the packaging date. GNOME 49 provides GTK, GStreamer and
+assets and injects the packaging date. GNOME 51 provides GTK, GStreamer and
 libsecret. Packaging
 checks the desktop/AppStream files and resolves the executable and plugin
 libraries against the **Platform** runtime, not just the SDK.
@@ -60,11 +60,15 @@ Network, display and audio access support projection and playback; device
 access also permits WebRTC's direct V4L2 camera capture. This is not a
 minimal-permission sandbox. Test file import/export, TCP/MQTT, multiple
 windows, audio and cameras on real Linux/Pi hardware before release.
+Runtime upgrades do not change the native Linux build baseline or require a
+GNOME desktop upgrade on the host. However, verify the new runtime on the
+oldest supported Linux machines, including their Flatpak, kernel and graphics
+drivers; packaging checks alone cannot establish host compatibility.
 Official Flathub publication would need a separate submission and a
 reviewable, reproducible source-build manifest.
 
 To package an existing build locally on Linux with Python 3.12+, Flatpak,
-flatpak-builder and GNOME Platform/SDK 49 installed:
+flatpak-builder and GNOME Platform/SDK 51 installed:
 
 ```bash
 python3 tools/prepare-flatpak.py Diatar Diatar-linux.tar.gz build/flatpak-input

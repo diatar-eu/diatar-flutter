@@ -77,6 +77,12 @@ Raspberry Pi esetén 64 bites, grafikus Linux szükséges; a 32 bites rendszer
 nem támogatott. Az első telepítés internetkapcsolatot igényel, mert a közös
 GNOME futtatókörnyezetet a Flathubról tölti le. Flutter vagy Dart nem kell.
 
+A csomagok GNOME 51 futtatókörnyezetet használnak. Ez a Flatpak saját
+környezetében fut: nem szükséges GNOME asztali környezet, és a rendszer
+glibc-jét sem kell frissíteni. A régebbi Linuxokon a Flatpak, a kernel és a
+grafikus illesztőprogram kompatibilitása továbbra is számít.
+A közvetlenül futtatható Linux-csomagok követelményeit ez nem változtatja meg.
+
 Ha a grafikus bejelentkezéskor automatikusan indítanád valamelyik programot,
 töltsd le a [Flatpak telepítőszkriptet](https://web.diatar.eu/downloads/install-diatar-flatpak.sh)
 is. A szkriptet normál felhasználóként futtasd, a csomag eredeti fájlnevével:
