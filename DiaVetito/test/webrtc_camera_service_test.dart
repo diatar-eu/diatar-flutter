@@ -17,15 +17,16 @@ void main() {
   });
 
   test(
-    'camera capture and signalling work without a preview renderer',
+    'Linux selects and switches cameras without renegotiating or a preview',
     () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       const MethodChannel channel = MethodChannel('FlutterWebRTC.Method');
       const MethodChannel events = MethodChannel(
         'FlutterWebRTC/peerConnectionEventpeer-1',
       );
       final List<MethodCall> calls = <MethodCall>[];
       final List<CameraSignal> signals = <CameraSignal>[];
+      int captureCount = 0;
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(events, (_) async => null);
@@ -37,17 +38,38 @@ void main() {
           case 'setRemoteDescription':
           case 'peerConnectionClose':
           case 'streamDispose':
+          case 'rtpSenderReplaceTrack':
             return null;
-          case 'getUserMedia':
+          case 'getSources':
             return <String, Object>{
-              'streamId': 'stream-1',
+              'sources': <Map<String, String>>[
+                {
+                  'deviceId': 'built-in',
+                  'label': 'Internal',
+                  'kind': 'videoinput',
+                },
+                {'deviceId': 'usb', 'label': 'External', 'kind': 'videoinput'},
+                {
+                  'deviceId': 'mic',
+                  'label': 'Microphone',
+                  'kind': 'audioinput',
+                },
+              ],
+            };
+          case 'getUserMedia':
+            captureCount++;
+            return <String, Object>{
+              'streamId': 'stream-$captureCount',
               'audioTracks': <Object>[],
               'videoTracks': <Object>[
                 <String, Object>{
-                  'id': 'video-1',
+                  'id': 'video-$captureCount',
                   'label': 'Camera',
                   'kind': 'video',
                   'enabled': true,
+                  'settings': <String, String>{
+                    'deviceId': captureCount == 1 ? 'usb' : 'built-in',
+                  },
                 },
               ],
             };
@@ -79,7 +101,7 @@ void main() {
       final WebrtcCameraService service = WebrtcCameraService(
         sendSignal: (CameraSignal signal) async => signals.add(signal),
       );
-      service.selectedDeviceId = 'camera-1';
+      service.selectedDeviceId = 'usb';
       await service.handleSignal(
         const CameraSignal(kind: CameraSignalKind.request),
       );
@@ -98,7 +120,9 @@ void main() {
               'width': 1280,
               'height': 720,
               'frameRate': 30,
-              'deviceId': 'camera-1',
+              'optional': <Map<String, String>>[
+                <String, String>{'sourceId': 'usb'},
+              ],
             },
           },
         },
@@ -117,6 +141,27 @@ void main() {
       await service.handleSignal(
         const CameraSignal(kind: CameraSignalKind.answer, sdp: 'v=0\r\n'),
       );
+      expect(
+        (await service.listDevices()).map((device) => device.deviceId),
+        <String>['built-in', 'usb'],
+      );
+      expect(captureCount, 1);
+      await service.switchDevice('built-in');
+      expect(
+        calls
+            .singleWhere((call) => call.method == 'rtpSenderReplaceTrack')
+            .arguments,
+        <String, Object>{
+          'peerConnectionId': 'peer-1',
+          'rtpSenderId': 'sender-1',
+          'trackId': 'video-2',
+        },
+      );
+      // The desktop plugin may open camera zero if the requested one vanished.
+      await expectLater(service.switchDevice('missing'), throwsStateError);
+      expect(service.selectedDeviceId, 'built-in');
+      expect(service.active, isTrue);
+      expect(signals, hasLength(1));
       await service.dispose();
       await service.dispose();
 
@@ -130,7 +175,13 @@ void main() {
         ]),
       );
       expect(
-        calls.where((MethodCall call) => call.method == 'streamDispose'),
+        calls
+            .where((MethodCall call) => call.method == 'streamDispose')
+            .map((call) => call.arguments['streamId']),
+        <String>['stream-1', 'stream-3', 'stream-2'],
+      );
+      expect(
+        calls.where((call) => call.method == 'rtpSenderReplaceTrack'),
         hasLength(1),
       );
     },

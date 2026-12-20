@@ -97,6 +97,15 @@
   "cameraStreamEnabledTitle": "Kamera stream engedélyezése",
   "cameraStreamEnabledHint": "Bekapcsolás után a vezérlő kérheti a kameraképet. Ehhez kamera-hozzáférés szükséges.",
   "cameraStreamNoDevices": "Nem található kamera",
+  "cameraStreamDevicesFailed": "A kameralistát nem sikerült frissíteni.",
+  "cameraStreamDeviceUnavailable": "A mentett kamera nem érhető el",
+  "cameraStreamDeviceNumber": "Kamera {number}",
+  "@cameraStreamDeviceNumber": {
+    "placeholders": { "number": { "type": "int" } }
+  },
+  "cameraStreamCancel": "Mégsem",
+  "cameraStreamSave": "Mentés",
+  "cameraStreamSaveFailed": "A Kántorszem beállításait nem sikerült alkalmazni. Ellenőrizd a kiválasztott kamerát, és próbáld újra.",
   "refreshDevices": "Eszközök frissítése",
   "settingsSearchKeywordsCamera": "kamera stream webrtc video előnézet",
   "systemActionsBack": "Vissza",

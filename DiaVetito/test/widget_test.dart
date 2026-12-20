@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaDeviceInfo;
 import 'package:diatar_common/diatar_common.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +30,11 @@ void main() {
   testWidgets('startup and teardown do not initialize a camera preview', (
     WidgetTester tester,
   ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{'Port': 0});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'Port': 0,
+      'CameraStreamEnabled': true,
+      'CameraStreamDeviceId': 'usb',
+    });
     const MethodChannel channel = MethodChannel('FlutterWebRTC.Method');
     final List<String> calls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
@@ -75,6 +80,8 @@ void main() {
               initialSettings: const AppSettings(),
               senderSuggestions: <String>['Hoze', 'hehalom', 'H.Kovacs'],
               onApply: (AppSettings settings) => appliedSettings = settings,
+              onApplyCamera: (_, _) async {},
+              listCameraDevices: () async => <MediaDeviceInfo>[],
               onConnectInternetFromQr: (_) async => false,
               onRefreshUsers: () async {},
               onSenderFilterChanged: (_) {},
@@ -137,6 +144,114 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'camera settings refresh on reopen and apply only on Save',
+    (WidgetTester tester) async {
+      final AppLocalizations l10n = await AppLocalizations.delegate.load(
+        const Locale('en'),
+      );
+      final List<MediaDeviceInfo> devices = <MediaDeviceInfo>[
+        MediaDeviceInfo(deviceId: 'built-in', label: 'Internal'),
+        MediaDeviceInfo(deviceId: 'usb', label: 'External'),
+      ];
+      final List<(bool, String?)> saves = <(bool, String?)>[];
+      int refreshes = 0;
+      bool canSave = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SettingsSheet(
+              initialSettings: const AppSettings(
+                cameraStreamEnabled: true,
+                cameraStreamDeviceId: 'usb',
+              ),
+              senderSuggestions: const <String>[],
+              onApply: (_) =>
+                  fail('Saving camera settings must not apply other settings'),
+              onApplyCamera: (enabled, deviceId) async {
+                if (!canSave) {
+                  throw StateError('Camera is busy');
+                }
+                saves.add((enabled, deviceId));
+              },
+              listCameraDevices: () async {
+                refreshes++;
+                return refreshes == 2 ? devices.take(1).toList() : devices;
+              },
+              onConnectInternetFromQr: (_) async => false,
+              onRefreshUsers: () async {},
+              onSenderFilterChanged: (_) {},
+              registeredMqttUsername: (_) => null,
+              onExitRequested: () {},
+              onShutdownRequested: () {},
+            ),
+          ),
+        ),
+      );
+      Future<void> openCameraSettings() async {
+        final Finder search = find.byType(TextField).first;
+        await tester.enterText(search, l10n.cameraStreamTitle.split(' ').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ListTile, l10n.cameraStreamTitle));
+        await tester.pumpAndSettle();
+      }
+
+      await openCameraSettings();
+      expect(find.text('External'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, l10n.cameraStreamEnabledTitle),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(TextButton, l10n.cameraStreamCancel).last,
+      );
+      await tester.pumpAndSettle();
+      expect(saves, isEmpty);
+
+      await openCameraSettings();
+      expect(find.text(l10n.cameraStreamDeviceUnavailable), findsOneWidget);
+      await tester.tap(find.text(l10n.refreshDevices));
+      await tester.pumpAndSettle();
+      expect(find.text('External'), findsOneWidget);
+
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Internal').last);
+      await tester.pumpAndSettle();
+      final Finder save = find
+          .widgetWithText(FilledButton, l10n.cameraStreamSave)
+          .last;
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.cameraStreamSaveFailed), findsOneWidget);
+      expect(saves, isEmpty);
+      await tester.tap(find.widgetWithText(TextButton, l10n.ok));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+            .value,
+        'built-in',
+      );
+      canSave = true;
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(saves, <(bool, String?)>[(true, 'built-in')]);
+
+      await openCameraSettings();
+      expect(find.text('Internal'), findsOneWidget);
+      expect(refreshes, 4);
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.linux,
+    }),
+  );
 
   testWidgets('app renders settings button', (WidgetTester tester) async {
     await tester.pumpWidget(const DiaVetitoApp());

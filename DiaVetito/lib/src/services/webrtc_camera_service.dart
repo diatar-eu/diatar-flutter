@@ -15,6 +15,7 @@ class WebrtcCameraService {
 
   MediaStream? _localStream;
   RTCPeerConnection? _peer;
+  RTCRtpSender? _videoSender;
   final List<RTCIceCandidate> _pendingCandidates = <RTCIceCandidate>[];
 
   bool _active = false;
@@ -46,13 +47,69 @@ class WebrtcCameraService {
     if (!available) {
       return const <MediaDeviceInfo>[];
     }
-    try {
-      final List<MediaDeviceInfo> all = await navigator.mediaDevices
-          .enumerateDevices();
-      return all.where((MediaDeviceInfo d) => d.kind == 'videoinput').toList();
-    } catch (_) {
-      return const <MediaDeviceInfo>[];
+    final List<MediaDeviceInfo> all = await navigator.mediaDevices
+        .enumerateDevices();
+    return <MediaDeviceInfo>[
+      ...<String, MediaDeviceInfo>{
+        for (final MediaDeviceInfo device in all)
+          if (device.kind == 'videoinput' && device.deviceId.isNotEmpty)
+            device.deviceId: device,
+      }.values,
+    ];
+  }
+
+  Future<MediaStream> _capture(String? deviceId) async {
+    final bool useSourceId =
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.windows;
+    final MediaStream stream = await navigator.mediaDevices.getUserMedia(
+      <String, Object>{
+        'audio': false,
+        'video': <String, Object>{
+          'width': 1280,
+          'height': 720,
+          'frameRate': 30,
+          if (deviceId != null && deviceId.isNotEmpty)
+            // The desktop plugin reads optional.sourceId, not video.deviceId.
+            if (useSourceId)
+              'optional': <Map<String, String>>[
+                <String, String>{'sourceId': deviceId},
+              ]
+            else
+              'deviceId': deviceId,
+        },
+      },
+    );
+    final List<MediaStreamTrack> tracks = stream.getVideoTracks();
+    if (tracks.length != 1 ||
+        (useSourceId &&
+            deviceId != null &&
+            deviceId.isNotEmpty &&
+            tracks.first.getSettings()['deviceId'] != deviceId)) {
+      await stream.dispose();
+      throw StateError('The requested camera did not provide a video track.');
     }
+    return stream;
+  }
+
+  Future<void> switchDevice(String? deviceId) async {
+    final RTCRtpSender? sender = _videoSender;
+    final MediaStream? previous = _localStream;
+    if (_active && sender != null && previous != null) {
+      final MediaStream stream = await _capture(deviceId);
+      try {
+        await sender.replaceTrack(stream.getVideoTracks().single);
+        if (!_active || _videoSender != sender) {
+          throw StateError('The camera stream stopped during the switch.');
+        }
+      } catch (_) {
+        await stream.dispose();
+        rethrow;
+      }
+      _localStream = stream;
+      await previous.dispose();
+    }
+    selectedDeviceId = deviceId;
   }
 
   Future<void> start({String? deviceId}) async {
@@ -60,19 +117,9 @@ class WebrtcCameraService {
       return;
     }
     await stop(sendStop: false);
-    selectedDeviceId = deviceId;
-    debugPrint('CAM offerer start device=$selectedDeviceId');
+    debugPrint('CAM offerer start device=$deviceId');
     try {
-      final Map<String, Object> video = <String, Object>{
-        'width': 1280,
-        'height': 720,
-        'frameRate': 30,
-        if (selectedDeviceId != null && selectedDeviceId!.isNotEmpty)
-          'deviceId': selectedDeviceId!,
-      };
-      final MediaStream stream = await navigator.mediaDevices.getUserMedia(
-        <String, Object>{'audio': false, 'video': video},
-      );
+      final MediaStream stream = await _capture(deviceId);
       _localStream = stream;
 
       final Map<String, Object> config = <String, Object>{
@@ -82,9 +129,10 @@ class WebrtcCameraService {
       };
       final RTCPeerConnection peer = await createPeerConnection(config);
       _peer = peer;
-      stream.getTracks().forEach((MediaStreamTrack track) {
-        peer.addTrack(track, stream);
-      });
+      _videoSender = await peer.addTrack(
+        stream.getVideoTracks().single,
+        stream,
+      );
       peer.onIceCandidate = (RTCIceCandidate candidate) {
         debugPrint('CAM offerer ice out ${candidate.candidate}');
         unawaited(
@@ -105,6 +153,7 @@ class WebrtcCameraService {
         debugPrint('CAM offerer iceConn $state');
       };
       debugPrint('CAM offerer active');
+      selectedDeviceId = deviceId;
       _active = true;
     } catch (_) {
       await stop(sendStop: false);
@@ -188,6 +237,7 @@ class WebrtcCameraService {
 
   Future<void> stop({bool sendStop = true}) async {
     _active = false;
+    _videoSender = null;
     _remoteDescriptionSet = false;
     _pendingCandidates.clear();
     if (_peer != null) {

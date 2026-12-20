@@ -13,6 +13,18 @@ A vetítő és a kontroller azonos helyi hálózaton kell, hogy legyen.
 2. A **Vetítés BE** gombal indítsd el a vetítést.
 3. A Diatár TCP-kliensként csatlakozik a megadott címhez.
 
+### Kántorszem – kamerakép a vetítőről
+
+A DiaVetítő **Beállítások → Kántorszem – Kamera stream** menüjében
+engedélyezheted, hogy a Diatár a helyi hálózaton keresztül kameraképet
+kérjen. A **Kamera forrás** listában válassz a beépített és a külső kamerák
+közül. Ha csatlakoztattál egy új kamerát, kattints az **Eszközök frissítése**
+gombra; ehhez nem kell leállítani a közvetítést.
+
+A **Mentés** azonnal alkalmazza a módosításokat, és a kapcsoló állapotát,
+valamint a kiválasztott kamerát újraindítás után is megjegyzi. A **Mégsem**
+elveti a módosításokat. Ha a mentett kamera nem érhető el, válassz másikat.
+
 ## Internetes közvetítés (MQTT)
 
 Ha a két eszköz nem ugyanazon a hálózaton van, MQTT segítségével közvetíthetsz.

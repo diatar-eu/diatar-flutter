@@ -363,6 +363,8 @@ class _HomePageState extends State<HomePage> {
           onApply: (settings) {
             controller.applySettings(settings);
           },
+          onApplyCamera: controller.applyCameraSettings,
+          listCameraDevices: controller.listCameraDevices,
           onConnectInternetFromQr: controller.connectInternetFromQrUsername,
           onRefreshUsers: controller.refreshMqttUsers,
           onSenderFilterChanged: controller.updateSenderFilter,

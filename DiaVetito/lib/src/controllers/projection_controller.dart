@@ -6,6 +6,7 @@ import 'package:diatar_common/diatar_common.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaDeviceInfo;
 
 import '../services/settings_store.dart';
 import '../services/tcp_server_service.dart';
@@ -71,6 +72,7 @@ class ProjectionController extends ChangeNotifier {
   final TcpServerService _server;
   final MqttService _mqtt;
   late final WebrtcCameraService _camera;
+  Future<void> _cameraOperation = Future<void>.value();
 
   bool cameraAvailable = false;
 
@@ -126,33 +128,69 @@ class ProjectionController extends ChangeNotifier {
     if (_disposed) {
       return;
     }
-    final AppSettings previousSettings = settings;
-    settings = newSettings.copyWith(mqttChannel: '1');
+    settings = newSettings.copyWith(
+      mqttChannel: '1',
+      cameraStreamEnabled: settings.cameraStreamEnabled,
+      cameraStreamDeviceId: settings.cameraStreamDeviceId,
+    );
     await _settingsStore.save(settings);
     globals = _applyReceiverDisplayFilters(globals);
     await _applyTransport();
     _syncNoConnectionLogo();
-    if (!settings.cameraStreamEnabled && previousSettings.cameraStreamEnabled) {
-      unawaited(_camera.stop());
-    } else if (settings.cameraStreamEnabled) {
-      if (settings.cameraStreamDeviceId != _camera.selectedDeviceId) {
-        _camera.selectedDeviceId = settings.cameraStreamDeviceId;
-        if (_camera.active) {
-          unawaited(_restartCameraStream(settings.cameraStreamDeviceId));
-        }
-      }
-    }
     if (!_disposed) {
       notifyListeners();
     }
   }
 
-  Future<void> _restartCameraStream(String? deviceId) async {
+  Future<List<MediaDeviceInfo>> listCameraDevices() => _camera.listDevices();
+
+  Future<void> applyCameraSettings(bool enabled, String? deviceId) =>
+      _runCameraOperation(() => _applyCameraSettings(enabled, deviceId));
+
+  // A camera request must not start capture while a settings save is turning it off.
+  Future<void> _runCameraOperation(Future<void> Function() operation) async {
+    final Future<void> previous = _cameraOperation;
+    final Completer<void> next = Completer<void>();
+    _cameraOperation = next.future;
     try {
-      await _camera.start(deviceId: deviceId);
-      await _camera.sendOffer();
+      await previous;
+      await operation();
+    } finally {
+      next.complete();
+    }
+  }
+
+  Future<void> _applyCameraSettings(bool enabled, String? deviceId) async {
+    if (_disposed) {
+      throw StateError('The projection controller has been disposed.');
+    }
+    final String? previousDeviceId = settings.cameraStreamDeviceId;
+    final bool switchCamera = enabled && deviceId != previousDeviceId;
+    if (switchCamera) {
+      await _camera.switchDevice(deviceId);
+    }
+    try {
+      await _settingsStore.saveCameraSettings(
+        enabled: enabled,
+        deviceId: deviceId,
+      );
     } catch (_) {
-      // Camera unavailable; ignore.
+      if (switchCamera) {
+        await _camera.switchDevice(previousDeviceId);
+      }
+      rethrow;
+    }
+    final bool wasEnabled = settings.cameraStreamEnabled;
+    settings = settings.copyWith(
+      cameraStreamEnabled: enabled,
+      cameraStreamDeviceId: deviceId,
+    );
+    _camera.selectedDeviceId = deviceId;
+    if (!enabled && (wasEnabled || _camera.active)) {
+      await _camera.stop();
+    }
+    if (!_disposed) {
+      notifyListeners();
     }
   }
 
@@ -456,7 +494,10 @@ class ProjectionController extends ChangeNotifier {
     );
   }
 
-  Future<void> _onCameraSignal(CameraSignal signal) async {
+  Future<void> _onCameraSignal(CameraSignal signal) =>
+      _runCameraOperation(() => _handleCameraSignal(signal));
+
+  Future<void> _handleCameraSignal(CameraSignal signal) async {
     if (_disposed) {
       return;
     }
@@ -740,7 +781,7 @@ class ProjectionController extends ChangeNotifier {
     _lifecycleListener?.dispose();
     _logoTimer?.cancel();
     _server.stop(emitConnection: false);
-    unawaited(_camera.dispose());
+    unawaited(_runCameraOperation(_camera.dispose));
     _mqtt.dispose();
     super.dispose();
   }

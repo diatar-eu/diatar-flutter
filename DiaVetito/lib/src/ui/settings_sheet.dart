@@ -14,6 +14,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../utils/system_platform.dart';
+import 'camera_settings_sheet.dart';
 
 class SettingsSheet extends StatefulWidget {
   const SettingsSheet({
@@ -21,6 +22,8 @@ class SettingsSheet extends StatefulWidget {
     required this.initialSettings,
     required this.senderSuggestions,
     required this.onApply,
+    required this.onApplyCamera,
+    required this.listCameraDevices,
     required this.onConnectInternetFromQr,
     required this.onRefreshUsers,
     required this.onSenderFilterChanged,
@@ -32,6 +35,8 @@ class SettingsSheet extends StatefulWidget {
   final AppSettings initialSettings;
   final List<String> senderSuggestions;
   final ValueChanged<AppSettings> onApply;
+  final Future<void> Function(bool enabled, String? deviceId) onApplyCamera;
+  final Future<List<MediaDeviceInfo>> Function() listCameraDevices;
   final Future<bool> Function(String username) onConnectInternetFromQr;
   final Future<void> Function() onRefreshUsers;
   final ValueChanged<String> onSenderFilterChanged;
@@ -97,8 +102,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late bool _projectionScrollable;
   late bool _cameraStreamEnabled;
   String? _cameraStreamDeviceId;
-  List<MediaDeviceInfo> _cameraDevices = <MediaDeviceInfo>[];
-  bool _cameraDevicesLoading = false;
   late String _appLanguage;
   late Color _bkColor;
   late Color _txtColor;
@@ -918,137 +921,26 @@ class _SettingsSheetState extends State<SettingsSheet> {
   }
 
   Future<void> _openCameraStreamSettings() {
-    return _openSectionSheet(
-      title: context.l10n.cameraStreamTitle,
-      closeButtonLabel: context.l10n.systemActionsBack,
-      builder: (BuildContext context, void Function(void Function()) setBoth) {
-        final l10n = context.l10n;
-        final ThemeData theme = Theme.of(context);
-        return <Widget>[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _cameraStreamEnabled,
-            onChanged: (bool v) {
-              setBoth(() => _cameraStreamEnabled = v);
-              if (v) {
-                unawaited(_loadCameraDevices());
-              }
-            },
-            title: Text(l10n.cameraStreamEnabledTitle),
-            subtitle: Text(l10n.cameraStreamEnabledHint),
-          ),
-          if (_cameraStreamEnabled) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(
-              l10n.cameraStreamDevicesTitle,
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 6),
-            if (_cameraDevicesLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_cameraDevices.isEmpty)
-              Row(
-                children: <Widget>[
-                  Expanded(child: Text(l10n.cameraStreamNoDevices)),
-                  TextButton(
-                    onPressed: () => unawaited(
-                      _loadCameraDevices(forcePermission: true),
-                    ),
-                    child: Text(l10n.refreshDevices),
-                  ),
-                ],
-              )
-            else
-              DropdownButtonFormField<String>(
-                initialValue:
-                    _cameraStreamDeviceId ?? _cameraDevices.first.deviceId,
-                decoration: InputDecoration(labelText: l10n.cameraStreamDevicesTitle),
-                items: _cameraDevices
-                    .asMap()
-                    .entries
-                    .map(
-                      (MapEntry<int, MediaDeviceInfo> entry) =>
-                          DropdownMenuItem<String>(
-                        value: entry.value.deviceId,
-                        child:
-                            Text(_cameraDeviceLabel(l10n, entry.key, entry.value)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (String? v) => setBoth(() => _cameraStreamDeviceId = v),
-              ),
-          ],
-        ];
-      },
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (_) => CameraSettingsSheet(
+        enabled: _cameraStreamEnabled,
+        deviceId: _cameraStreamDeviceId,
+        listDevices: widget.listCameraDevices,
+        onSave: (bool enabled, String? deviceId) async {
+          await widget.onApplyCamera(enabled, deviceId);
+          if (mounted) {
+            setState(() {
+              _cameraStreamEnabled = enabled;
+              _cameraStreamDeviceId = deviceId;
+            });
+          }
+        },
+      ),
     );
-  }
-
-  String _cameraDeviceLabel(
-    AppLocalizations l10n,
-    int index,
-    MediaDeviceInfo device,
-  ) {
-    final String label = device.label.trim();
-    if (label.isNotEmpty) {
-      return label;
-    }
-    return '${l10n.cameraStreamDevicesTitle} ${index + 1}';
-  }
-
-  Future<void> _loadCameraDevices({bool forcePermission = false}) async {
-    setState(() => _cameraDevicesLoading = true);
-    List<MediaDeviceInfo> devices = const <MediaDeviceInfo>[];
-    try {
-      try {
-        devices = (await navigator.mediaDevices.enumerateDevices())
-            .where((MediaDeviceInfo d) => d.kind == 'videoinput')
-            .toList();
-      } catch (_) {
-        devices = const <MediaDeviceInfo>[];
-      }
-      if (forcePermission || devices.isEmpty) {
-        MediaStream? stream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia(<String, Object>{
-            'video': true,
-            'audio': false,
-          });
-          stream.getTracks().forEach((MediaStreamTrack track) => track.stop());
-        } catch (_) {
-          stream = null;
-        }
-        devices = (await navigator.mediaDevices.enumerateDevices())
-            .where((MediaDeviceInfo d) => d.kind == 'videoinput')
-            .toList();
-      }
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _cameraDevices = devices;
-        if (_cameraDevices.isEmpty) {
-          return;
-        }
-        final bool hasSelection = _cameraStreamDeviceId != null &&
-            _cameraDevices.any(
-              (MediaDeviceInfo d) => d.deviceId == _cameraStreamDeviceId,
-            );
-        if (!hasSelection) {
-          _cameraStreamDeviceId = _cameraDevices.first.deviceId;
-        }
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() => _cameraDevices = const <MediaDeviceInfo>[]);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _cameraDevicesLoading = false);
-      }
-    }
   }
 
   Future<void> _openSystemActions() {
@@ -1252,8 +1144,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
       receiverKeepStartupLogo: _receiverKeepStartupLogo,
       remoteShutdownEnabled: _remoteShutdownEnabled,
       projAutoSize: !_projectionScrollable,
-      cameraStreamEnabled: _cameraStreamEnabled,
-      cameraStreamDeviceId: _cameraStreamDeviceId,
       bkColor: _bkColor,
       txtColor: _txtColor,
       blankColor: _blankColor,

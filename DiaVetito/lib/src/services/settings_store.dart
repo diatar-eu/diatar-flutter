@@ -26,6 +26,8 @@ class SettingsStore {
   static const String _kHiColor = 'HiColor';
   static const String _kProjAutoSize = 'ProjAutoSize';
   static const String _kAppLanguage = 'AppLanguage';
+  static const String _kCameraStreamEnabled = 'CameraStreamEnabled';
+  static const String _kCameraStreamDeviceId = 'CameraStreamDeviceId';
 
   Future<AppSettings> load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -52,7 +54,23 @@ class SettingsStore {
       hiColor: Color(prefs.getInt(_kHiColor) ?? 0xFF00FFFF),
       projAutoSize: prefs.getBool(_kProjAutoSize) ?? true,
       appLanguage: prefs.getString(_kAppLanguage) ?? '',
+      cameraStreamEnabled: prefs.getBool(_kCameraStreamEnabled) ?? false,
+      cameraStreamDeviceId: prefs.getString(_kCameraStreamDeviceId),
     );
+  }
+
+  Future<void> saveCameraSettings({
+    required bool enabled,
+    required String? deviceId,
+  }) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final bool deviceSaved = deviceId == null
+        ? await prefs.remove(_kCameraStreamDeviceId)
+        : await prefs.setString(_kCameraStreamDeviceId, deviceId);
+    if (!deviceSaved || !await prefs.setBool(_kCameraStreamEnabled, enabled)) {
+      await prefs.reload();
+      throw StateError('Could not save camera settings.');
+    }
   }
 
   Future<void> save(AppSettings settings) async {

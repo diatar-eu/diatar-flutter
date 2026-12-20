@@ -97,6 +97,15 @@
   "cameraStreamEnabledTitle": "Enable camera stream",
   "cameraStreamEnabledHint": "When enabled, the controller can request the camera feed. Camera access permission is required.",
   "cameraStreamNoDevices": "No camera found",
+  "cameraStreamDevicesFailed": "Could not refresh the camera list.",
+  "cameraStreamDeviceUnavailable": "The saved camera is unavailable",
+  "cameraStreamDeviceNumber": "Camera {number}",
+  "@cameraStreamDeviceNumber": {
+    "placeholders": { "number": { "type": "int" } }
+  },
+  "cameraStreamCancel": "Cancel",
+  "cameraStreamSave": "Save",
+  "cameraStreamSaveFailed": "Could not apply the Cantor's Eye settings. Check the selected camera and try again.",
   "refreshDevices": "Refresh devices",
   "settingsSearchKeywordsCamera": "camera stream webrtc video preview",
   "systemActionsBack": "Back",
