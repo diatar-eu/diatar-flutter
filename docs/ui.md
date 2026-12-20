@@ -13,6 +13,14 @@ a program a megmaradt tartalomból választ.
 Az aznapi, dátum alapján elnevezett diasor automatikus megnyitása csak akkor
 történik meg, ha még nincs visszaállítható előző munkamenet.
 
+### Énekkeresés
+
+A felső sorban lévő nagyítóval kereshetsz. Androidon és iPhone-on a kereső
+először a számbillentyűzetet nyitja meg. Az **ABC** gombbal válthatsz
+betűbillentyűzetre, ha kötetre, énekcímre vagy dalszövegre keresel.
+A **123** gomb visszavált a számbillentyűzetre. A beírt keresés megmarad,
+a találatok gépelés közben frissülnek.
+
 ### Kötetek mód
 
 A bal oldalon található dropdown-okkal választhatsz:

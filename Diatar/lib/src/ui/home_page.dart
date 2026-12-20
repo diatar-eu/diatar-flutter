@@ -2090,8 +2090,10 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (BuildContext context) => SongSearchSheet(
         controller: controller,
+        preferNumericKeyboard: true,
         onSelected: (result) {
           _setHomeControlMode(_HomeControlMode.books);
           controller.goToSong(
