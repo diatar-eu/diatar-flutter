@@ -15,11 +15,13 @@ történik meg, ha még nincs visszaállítható előző munkamenet.
 
 ### Énekkeresés
 
-A felső sorban lévő nagyítóval kereshetsz. Androidon és iPhone-on a kereső
-először a számbillentyűzetet nyitja meg. Az **ABC** gombbal válthatsz
+A felső sorban lévő nagyítóval kereshetsz. Androidon és iPhone-on első
+használatkor a számbillentyűzet nyílik meg. Az **ABC** gombbal válthatsz
 betűbillentyűzetre, ha kötetre, énekcímre vagy dalszövegre keresel.
 A **123** gomb visszavált a számbillentyűzetre. A beírt keresés megmarad,
-a találatok gépelés közben frissülnek.
+a találatok gépelés közben frissülnek. A felső kereső és az **Ének** lista
+keresője egymástól függetlenül, újraindítás után is megjegyzi az utolsó
+billentyűzetmódot.
 
 ### Kötetek mód
 
@@ -27,6 +29,10 @@ A bal oldalon található dropdown-okkal választhatsz:
 1. **Kötet** — énekeskönyv kiválasztása
 2. **Ének** — a kiválasztott kötetben az ének
 3. **Versszak** — az ének konkrét versszaka
+
+Az **Ének** mezőben megnyíló lista a kiválasztott kötet énekei között keres.
+Androidon és iPhone-on itt is a számbillentyűzet az alapértelmezett, és az
+**ABC** / **123** gombokkal válthatsz a billentyűzetek között.
 
 Mindhárom mező akkor is látható, ha nincs letöltött kötet. A **Kötet** mezőben
 ilyenkor is kiválasztható egy betöltött diasor. Ha diasor sincs, mindhárom

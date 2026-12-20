@@ -501,6 +501,7 @@
   "searchLabel": "Slide search",
   "searchHint": "Book, song title or lyric",
   "songSearchNumericHint": "Song number",
+  "songListSearchHint": "Song number or title",
   "songSearchPrompt": "Type something to search...",
   "songSearchTextKeyboardButton": "ABC",
   "songSearchNumericKeyboardButton": "123",

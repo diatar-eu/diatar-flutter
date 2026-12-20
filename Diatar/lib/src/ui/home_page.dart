@@ -20,6 +20,7 @@ import '../services/streaming_zip_service.dart';
 import '../services/android_zip_import_picker.dart';
 import '../services/desktop_projector_bridge.dart';
 import '../services/macos_file_panels.dart';
+import '../services/song_search_keyboard_preference.dart';
 import '../utils/custom_entry_labels.dart';
 import '../utils/file_system_provider.dart';
 import '../utils/friendly_path.dart';
@@ -30,6 +31,7 @@ import 'custom_order_editor_sheet.dart';
 import 'download_error_dialog.dart';
 import 'merge_indicator.dart';
 import 'projection_controls.dart';
+import 'song_search_field.dart';
 import 'song_search_sheet.dart';
 
 String _customOrderSetDisplayName(CustomOrderSet set, AppLocalizations l10n) {
@@ -2154,7 +2156,7 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
       useSafeArea: true,
       builder: (BuildContext context) => SongSearchSheet(
         controller: controller,
-        preferNumericKeyboard: true,
+        keyboardPreference: SongSearchKeyboardPreference.toolbar,
         onSelected: (result) {
           _setHomeControlMode(_HomeControlMode.books);
           controller.goToSong(
@@ -4503,14 +4505,14 @@ void _showQuickSongSearch(
   List<DtxSong> songs,
   TextEditingController textController,
 ) {
-  final TextEditingController searchController = TextEditingController();
+  String query = '';
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: SongSearchField.supportsKeyboardSwitch,
     builder: (BuildContext sheetContext) {
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setSheetState) {
-          final String query = normalizeSearchText(searchController.text);
           final List<MapEntry<int, DtxSong>> filtered = songs
               .asMap()
               .entries
@@ -4529,16 +4531,12 @@ void _showQuickSongSearch(
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: TextField(
-                    controller: searchController,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: context.l10n.searchHint,
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
+                  child: SongSearchField(
+                    keyboardPreference: SongSearchKeyboardPreference.songList,
+                    textHint: context.l10n.songListSearchHint,
+                    onChanged: (value) => setSheetState(
+                      () => query = normalizeSearchText(value),
                     ),
-                    onChanged: (_) => setSheetState(() {}),
                   ),
                 ),
                 Flexible(

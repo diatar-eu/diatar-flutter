@@ -501,6 +501,7 @@
   "searchLabel": "Diakereső",
   "searchHint": "Kötet, énekcím vagy dal szövege",
   "songSearchNumericHint": "Ének száma",
+  "songListSearchHint": "Énekszám vagy cím",
   "songSearchPrompt": "Kereséshez írjon valamit...",
   "songSearchTextKeyboardButton": "ABC",
   "songSearchNumericKeyboardButton": "123",
