@@ -80,6 +80,39 @@ void main() {
     expect(reloaded.landscapeControlsRatio, 0.42);
   });
 
+  test('keeps the existing floating camera placement on upgrade', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'CameraViewPosX': 0.4,
+      'CameraViewPosY': 0.6,
+    });
+
+    final settings = await SettingsStore().load();
+
+    expect(settings.cameraViewPlacement, CameraViewPlacement.floating);
+    expect(settings.cameraViewPosX, 0.4);
+    expect(settings.cameraViewPosY, 0.6);
+  });
+
+  test('persists camera placement and dock height independently', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final store = SettingsStore();
+    final settings = await store.load();
+    await store.save(
+      settings.copyWith(
+        cameraViewPlacement: CameraViewPlacement.dockLeft,
+        cameraDockHeightRatio: 0.41,
+      ),
+    );
+
+    final docked = await store.load();
+    expect(docked.cameraViewPlacement, CameraViewPlacement.dockLeft);
+    expect(docked.cameraDockHeightRatio, 0.41);
+    await store.save(
+      docked.copyWith(cameraViewPlacement: CameraViewPlacement.floating),
+    );
+    expect((await store.load()).cameraDockHeightRatio, 0.41);
+  });
+
   test('defaults and persists the maximum slideshow count', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final SettingsStore store = SettingsStore();

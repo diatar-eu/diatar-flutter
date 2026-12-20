@@ -12,7 +12,11 @@ enum ProjectionControlAction {
   projectionLock,
 }
 
+enum CameraViewPlacement { floating, dockLeft, dockRight }
+
 class AppSettings {
+  static const double defaultCameraDockHeightRatio = 0.28;
+
   static const int minCustomOrderSets = 1;
   static const int maxCustomOrderSetsLimit = 20;
   static const int defaultMaxCustomOrderSets = 10;
@@ -38,6 +42,8 @@ class AppSettings {
     this.cameraViewHeight = 120,
     this.cameraViewPosX = 1.0,
     this.cameraViewPosY = 1.0,
+    this.cameraViewPlacement = CameraViewPlacement.floating,
+    this.cameraDockHeightRatio = defaultCameraDockHeightRatio,
     this.cameraStreamEnabled = false,
     this.cameraStreamDeviceId,
     this.rotateQuarterTurns = 0,
@@ -139,6 +145,8 @@ class AppSettings {
   final double cameraViewHeight;
   final double cameraViewPosX;
   final double cameraViewPosY;
+  final CameraViewPlacement cameraViewPlacement;
+  final double cameraDockHeightRatio;
   final bool cameraStreamEnabled;
   final String? cameraStreamDeviceId;
   final int rotateQuarterTurns;
@@ -254,6 +262,8 @@ class AppSettings {
     double? cameraViewHeight,
     double? cameraViewPosX,
     double? cameraViewPosY,
+    CameraViewPlacement? cameraViewPlacement,
+    double? cameraDockHeightRatio,
     bool? cameraStreamEnabled,
     String? cameraStreamDeviceId,
     int? rotateQuarterTurns,
@@ -353,6 +363,9 @@ class AppSettings {
       cameraViewHeight: cameraViewHeight ?? this.cameraViewHeight,
       cameraViewPosX: cameraViewPosX ?? this.cameraViewPosX,
       cameraViewPosY: cameraViewPosY ?? this.cameraViewPosY,
+      cameraViewPlacement: cameraViewPlacement ?? this.cameraViewPlacement,
+      cameraDockHeightRatio:
+          cameraDockHeightRatio ?? this.cameraDockHeightRatio,
       cameraStreamEnabled: cameraStreamEnabled ?? this.cameraStreamEnabled,
       cameraStreamDeviceId: cameraStreamDeviceId ?? this.cameraStreamDeviceId,
       rotateQuarterTurns: rotateQuarterTurns ?? this.rotateQuarterTurns,

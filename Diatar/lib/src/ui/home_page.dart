@@ -23,6 +23,7 @@ import '../services/macos_file_panels.dart';
 import '../utils/custom_entry_labels.dart';
 import '../utils/file_system_provider.dart';
 import '../utils/friendly_path.dart';
+import 'camera_view_dock.dart';
 import 'settings_sheet.dart';
 import 'miracast_controls.dart';
 import 'custom_order_editor_sheet.dart';
@@ -588,6 +589,12 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
 
   DiatarMainController get controller => widget.controller;
 
+  bool get _supportsCameraDock =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   int _homeViewModeValue(_HomeControlMode mode) {
     return mode == _HomeControlMode.dialist ? 1 : 0;
   }
@@ -895,10 +902,30 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
 
           return LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
+              final bool showCamera =
+                  controller.settings.showCameraView &&
+                  controller.cameraAvailable;
               final Size hostSize = Size(
                 constraints.maxWidth,
                 constraints.maxHeight,
               );
+              final bool showPlacementMenu =
+                  _supportsCameraDock &&
+                  !isPresentationMode &&
+                  mq.orientation == Orientation.landscape;
+              final CameraViewPlacement placement =
+                  showPlacementMenu && CameraViewDock.canFit(hostSize.height)
+                  ? controller.settings.cameraViewPlacement
+                  : CameraViewPlacement.floating;
+              final bool docked = placement != CameraViewPlacement.floating;
+              final Widget? camera = showCamera
+                  ? _buildCameraView(
+                      context,
+                      hostSize: hostSize,
+                      docked: docked,
+                      showPlacementMenu: showPlacementMenu,
+                    )
+                  : null;
               final double freeW =
                   (_cameraDragSize?.width ??
                           controller.settings.cameraViewWidth) >=
@@ -917,13 +944,6 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                                 controller.settings.cameraViewHeight))
                         .clamp(0.0, double.infinity)
                   : 0.0;
-              final Widget? cameraOverlay = _buildCameraOverlay(
-                context,
-                hostSize: hostSize,
-              );
-              if (cameraOverlay == null) {
-                return _buildSimpleView(context);
-              }
               final double left =
                   ((_cameraMoveDragPosition?.dx ??
                               controller.settings.cameraViewPosX) *
@@ -936,8 +956,15 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                       .clamp(0.0, freeH);
               return Stack(
                 children: <Widget>[
-                  Positioned.fill(child: _buildSimpleView(context)),
-                  Positioned(left: left, top: top, child: cameraOverlay),
+                  Positioned.fill(
+                    child: _buildSimpleView(
+                      context,
+                      cameraPlacement: placement,
+                      dockedCamera: docked ? camera : null,
+                    ),
+                  ),
+                  if (camera != null && !docked)
+                    Positioned(left: left, top: top, child: camera),
                 ],
               );
             },
@@ -947,17 +974,21 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
     );
   }
 
-  Widget? _buildCameraOverlay(BuildContext context, {required Size hostSize}) {
-    if (!controller.settings.showCameraView || !controller.cameraAvailable) {
-      return null;
-    }
+  Widget _buildCameraView(
+    BuildContext context, {
+    required Size hostSize,
+    required bool docked,
+    required bool showPlacementMenu,
+  }) {
     final ThemeData theme = Theme.of(context);
     final AppLocalizations l10n = context.l10n;
     final Widget child;
     if (controller.cameraViewActive) {
       child = RTCVideoView(
         controller.cameraRenderer,
-        objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+        objectFit: docked
+            ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
+            : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
       );
     } else {
       child = Padding(
@@ -981,8 +1012,8 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
             ? controller.stopCameraView
             : controller.requestCameraView,
         child: SizedBox(
-          width: boxSize.width,
-          height: boxSize.height,
+          width: docked ? null : boxSize.width,
+          height: docked ? null : boxSize.height,
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
@@ -1000,14 +1031,24 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                   ),
                 ),
               ),
-              Align(
-                alignment: Alignment.topLeft,
-                child: _buildCameraViewResizeGrip(theme),
-              ),
-              Align(
-                alignment: Alignment.topRight,
-                child: _buildCameraViewMoveGrip(theme, hostSize: hostSize),
-              ),
+              if (!docked) ...[
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: _buildCameraViewResizeGrip(theme),
+                ),
+                Align(
+                  alignment: Alignment.topRight,
+                  child: _buildCameraViewMoveGrip(theme, hostSize: hostSize),
+                ),
+              ],
+              if (showPlacementMenu)
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: CameraViewPlacementButton(
+                    placement: controller.settings.cameraViewPlacement,
+                    onSelected: controller.setCameraViewPlacement,
+                  ),
+                ),
             ],
           ),
         ),
@@ -1214,7 +1255,11 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
     );
   }
 
-  Widget _buildSimpleView(BuildContext context) {
+  Widget _buildSimpleView(
+    BuildContext context, {
+    CameraViewPlacement cameraPlacement = CameraViewPlacement.floating,
+    Widget? dockedCamera,
+  }) {
     final MediaQueryData mq = MediaQuery.of(context);
     final bool isLandscape = mq.orientation == Orientation.landscape;
 
@@ -1320,11 +1365,24 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                 maxControlsWidth,
               );
 
+          Widget withCameraDock(CameraViewPlacement side, Widget content) {
+            if (!_supportsCameraDock) return content;
+            return CameraViewDock(
+              content: content,
+              camera: side == cameraPlacement ? dockedCamera : null,
+              heightRatio: controller.settings.cameraDockHeightRatio,
+              onHeightRatioChanged: controller.setCameraDockHeightRatio,
+            );
+          }
+
           return Row(
             children: <Widget>[
               SizedBox(
                 width: visibleControlsWidth,
-                child: _buildSimpleControls(context, isLandscape: true),
+                child: withCameraDock(
+                  CameraViewPlacement.dockLeft,
+                  _buildSimpleControls(context, isLandscape: true),
+                ),
               ),
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -1358,21 +1416,24 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                 ),
               ),
               Expanded(
-                child: Stack(
-                  children: <Widget>[
-                    Positioned.fill(
-                      child: _isLandscapeSplitterDragging
-                          ? _buildPreviewResizePlaceholder(context)
-                          : _buildSimplePreviewPane(context),
-                    ),
-                    Positioned.fill(
-                      child: _buildTopBarRevealHint(
-                        context,
-                        visible: !_homeTopBarHidden,
-                        onTap: _toggleHomeTopBar,
+                child: withCameraDock(
+                  CameraViewPlacement.dockRight,
+                  Stack(
+                    children: <Widget>[
+                      Positioned.fill(
+                        child: _isLandscapeSplitterDragging
+                            ? _buildPreviewResizePlaceholder(context)
+                            : _buildSimplePreviewPane(context),
                       ),
-                    ),
-                  ],
+                      Positioned.fill(
+                        child: _buildTopBarRevealHint(
+                          context,
+                          visible: !_homeTopBarHidden,
+                          onTap: _toggleHomeTopBar,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

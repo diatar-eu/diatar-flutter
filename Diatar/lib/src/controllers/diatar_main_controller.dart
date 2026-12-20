@@ -1635,6 +1635,20 @@ class DiatarMainController extends ChangeNotifier {
     await _settingsStore.save(settings);
   }
 
+  Future<void> setCameraViewPlacement(CameraViewPlacement placement) async {
+    if (settings.cameraViewPlacement == placement) return;
+    settings = settings.copyWith(cameraViewPlacement: placement);
+    notifyListeners();
+    await _settingsStore.save(settings);
+  }
+
+  Future<void> setCameraDockHeightRatio(double ratio) async {
+    if (settings.cameraDockHeightRatio == ratio) return;
+    settings = settings.copyWith(cameraDockHeightRatio: ratio);
+    notifyListeners();
+    await _settingsStore.save(settings);
+  }
+
   Future<(int sent, String? error)> sendWakeOnLan() async {
     if (!settings.wolEnabled) {
       return (0, null);

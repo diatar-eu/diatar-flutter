@@ -1,6 +1,7 @@
 import 'package:diatar_app/l10n/generated/app_localizations.dart';
 import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
 import 'package:diatar_app/src/services/pic_plc_service.dart';
+import 'package:diatar_app/src/ui/camera_view_dock.dart';
 import 'package:diatar_app/src/ui/home_page.dart';
 import 'package:diatar_app/src/ui/projection_controls.dart';
 import 'package:diatar_app/src/ui/settings_sheet.dart';
@@ -130,6 +131,103 @@ void main() {
     }
     audioEventChannels.clear();
   });
+
+  testWidgets(
+    'docks the camera under only the selected column and resizes it',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 650));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = _Controller()
+        ..settings = const AppSettings(showCameraView: true)
+        ..cameraAvailable = true;
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_app(DiatarHomePage(controller: controller)));
+      await tester.pumpAndSettle();
+
+      CameraViewDock column(int index) =>
+          tester.widget<CameraViewDock>(find.byType(CameraViewDock).at(index));
+      Rect contentRect(int index) =>
+          tester.getRect(find.byWidget(column(index).content));
+      Rect cameraRect(int index) =>
+          tester.getRect(find.byWidget(column(index).camera!));
+      Future<void> choosePlacement(String label) async {
+        await tester.tap(find.byTooltip(l10n.cameraViewPlacement));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(CheckedPopupMenuItem<CameraViewPlacement>),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final Rect fullLeft = contentRect(0);
+      final Rect fullRight = contentRect(1);
+      final Rect floatingMenu = tester.getRect(
+        find.byTooltip(l10n.cameraViewPlacement),
+      );
+      await choosePlacement(l10n.cameraViewDockLeft);
+      expect(contentRect(1), fullRight);
+      expect(cameraRect(0).left, fullLeft.left);
+      expect(cameraRect(0).bottom, fullLeft.bottom);
+      expect(cameraRect(0).top, greaterThan(contentRect(0).bottom));
+
+      final Rect initialCamera = cameraRect(0);
+      await tester.dragFrom(
+        Offset(
+          initialCamera.center.dx,
+          (initialCamera.top + contentRect(0).bottom) / 2,
+        ),
+        const Offset(0, -1000),
+      );
+      await tester.pumpAndSettle();
+      final double resizedHeight = cameraRect(0).height;
+      expect(resizedHeight, greaterThan(initialCamera.height));
+      expect(contentRect(0).height, greaterThanOrEqualTo(200));
+      expect(contentRect(1), fullRight);
+
+      await choosePlacement(l10n.cameraViewDockRight);
+      expect(contentRect(0), fullLeft);
+      expect(cameraRect(1).height, closeTo(resizedHeight, 0.01));
+      expect(cameraRect(1).right, fullRight.right);
+      expect(cameraRect(1).top, greaterThan(contentRect(1).bottom));
+
+      await tester.binding.setSurfaceSize(const Size(1000, 350));
+      await tester.pumpAndSettle();
+      expect(column(1).camera, isNull);
+      expect(find.byTooltip(l10n.cameraViewPlacement), findsOneWidget);
+      expect(
+        controller.settings.cameraViewPlacement,
+        CameraViewPlacement.dockRight,
+      );
+
+      await tester.binding.setSurfaceSize(const Size(1000, 650));
+      await tester.pumpAndSettle();
+      expect(cameraRect(1).height, closeTo(resizedHeight, 0.01));
+
+      await controller.applySettings(
+        controller.settings.copyWith(showCameraView: false),
+      );
+      await tester.pumpAndSettle();
+      expect(contentRect(1), fullRight);
+      expect(find.byTooltip(l10n.cameraViewPlacement), findsNothing);
+      await controller.applySettings(
+        controller.settings.copyWith(showCameraView: true),
+      );
+      await tester.pumpAndSettle();
+      expect(cameraRect(1).height, closeTo(resizedHeight, 0.01));
+
+      await choosePlacement(l10n.cameraViewFloating);
+      expect(contentRect(0), fullLeft);
+      expect(contentRect(1), fullRight);
+      expect(
+        tester.getRect(find.byTooltip(l10n.cameraViewPlacement)),
+        floatingMenu,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   test('hides unavailable actions without losing button selections', () {
     final controller = _Controller()

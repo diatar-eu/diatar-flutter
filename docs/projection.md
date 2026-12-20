@@ -25,6 +25,15 @@ A **Mentés** azonnal alkalmazza a módosításokat, és a kapcsoló állapotát
 valamint a kiválasztott kamerát újraindítás után is megjegyzi. A **Mégsem**
 elveti a módosításokat. Ha a mentett kamera nem érhető el, válassz másikat.
 
+Az asztali Diatár kétoszlopos nézetében a kamera jobb alsó sarkában lévő
+**Kántorszem elhelyezése** menüben választhatsz: **Lebegő**, **Balra lent**
+vagy **Jobbra lent**. Dokkolva a Kántorszem a diasor vagy az énekkönyvek,
+illetve az előnézet alatt kap helyet, és nem takarja ki a tartalmat.
+A fölötte lévő vízszintes elválasztó húzásával állíthatod a magasságát.
+A Diatár újraindítás után is megjegyzi az elhelyezést és a magasságot.
+Ha nincs elég hely, vagy másik képernyőnézetre váltasz, a Kántorszem
+átmenetileg lebegőként jelenik meg, a mentett dokkolás nem változik.
+
 ## Internetes közvetítés (MQTT)
 
 Ha a két eszköz nem ugyanazon a hálózaton van, MQTT segítségével közvetíthetsz.

@@ -15,6 +15,8 @@ class SettingsStore {
   static const String _kCameraViewHeight = 'CameraViewHeight';
   static const String _kCameraViewPosX = 'CameraViewPosX';
   static const String _kCameraViewPosY = 'CameraViewPosY';
+  static const String _kCameraViewPlacement = 'CameraViewPlacement';
+  static const String _kCameraDockHeightRatio = 'CameraDockHeightRatio';
   static const String _kWolEnabled = 'WolEnabled';
   static const String _kWolTargets = 'WolTargets';
   static const String _kWolBroadcastAddress = 'WolBroadcastAddress';
@@ -289,6 +291,15 @@ class SettingsStore {
     final double cameraViewHeight = prefs.getDouble(_kCameraViewHeight) ?? 120;
     final double cameraViewPosX = prefs.getDouble(_kCameraViewPosX) ?? 1.0;
     final double cameraViewPosY = prefs.getDouble(_kCameraViewPosY) ?? 1.0;
+    final String? savedCameraPlacement = prefs.getString(_kCameraViewPlacement);
+    final CameraViewPlacement cameraViewPlacement = CameraViewPlacement.values
+        .firstWhere(
+          (placement) => placement.name == savedCameraPlacement,
+          orElse: () => CameraViewPlacement.floating,
+        );
+    final double? cameraDockHeightRatio = prefs.getDouble(
+      _kCameraDockHeightRatio,
+    );
     final bool wolEnabled = prefs.getBool(_kWolEnabled) ?? false;
     final List<String> wolTargets =
         prefs.getStringList(_kWolTargets) ?? const <String>[];
@@ -326,6 +337,13 @@ class SettingsStore {
       cameraViewHeight: cameraViewHeight,
       cameraViewPosX: cameraViewPosX,
       cameraViewPosY: cameraViewPosY,
+      cameraViewPlacement: cameraViewPlacement,
+      cameraDockHeightRatio:
+          cameraDockHeightRatio != null &&
+              cameraDockHeightRatio > 0 &&
+              cameraDockHeightRatio < 1
+          ? cameraDockHeightRatio
+          : AppSettings.defaultCameraDockHeightRatio,
       wolEnabled: wolEnabled,
       wolTargets: wolTargets,
       wolBroadcastAddress: wolBroadcastAddress,
@@ -473,6 +491,14 @@ class SettingsStore {
     await prefs.setDouble(_kCameraViewHeight, settings.cameraViewHeight);
     await prefs.setDouble(_kCameraViewPosX, settings.cameraViewPosX);
     await prefs.setDouble(_kCameraViewPosY, settings.cameraViewPosY);
+    await prefs.setString(
+      _kCameraViewPlacement,
+      settings.cameraViewPlacement.name,
+    );
+    await prefs.setDouble(
+      _kCameraDockHeightRatio,
+      settings.cameraDockHeightRatio,
+    );
     await prefs.setBool(_kWolEnabled, settings.wolEnabled);
     await prefs.setStringList(_kWolTargets, settings.wolTargets);
     await prefs.setString(_kWolBroadcastAddress, settings.wolBroadcastAddress);
