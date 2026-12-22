@@ -339,6 +339,7 @@ class DiatarMainController extends ChangeNotifier {
   Map<String, int> _lastVersePerBook = <String, int>{};
   bool _startupDownloadDialogHandled = false;
   bool _startupDownloadDialogRequested = false;
+  bool _dtxLibraryEmpty = false;
   String _zsolozsmaLastDiagnostics = '';
   String? _customOrderSourceType;
   static const String _disabledDtzPrefsKey = 'disabled_dtz_files';
@@ -1238,7 +1239,7 @@ class DiatarMainController extends ChangeNotifier {
     await _cameraView.init();
     _configureSender();
     await _applyTransport();
-    unawaited(_checkStartupContentUpdates());
+    unawaited(checkStartupContentUpdates());
     if (diaVirtualBookSelected &&
         customOrderActive &&
         _customOrderCursor >= 0 &&
@@ -1453,13 +1454,16 @@ class DiatarMainController extends ChangeNotifier {
   }
 
   @visibleForTesting
-  static bool hasEligibleStartupDtxUpdate(Iterable<DtxManageItem> items) {
+  static bool hasEligibleStartupDtxUpdate(
+    Iterable<DtxManageItem> items, {
+    bool libraryEmpty = false,
+  }) {
     return items.any(
       (DtxManageItem managed) =>
           managed.item.isOfficial &&
-          managed.item.isInstalled &&
-          managed.item.updateAvailable &&
-          !managed.excluded,
+          !managed.excluded &&
+          (libraryEmpty ||
+              (managed.item.isInstalled && managed.item.updateAvailable)),
     );
   }
 
@@ -1474,7 +1478,8 @@ class DiatarMainController extends ChangeNotifier {
     );
   }
 
-  Future<void> _checkStartupContentUpdates() async {
+  @visibleForTesting
+  Future<void> checkStartupContentUpdates() async {
     if (_startupDownloadDialogHandled || _startupDownloadDialogRequested) {
       return;
     }
@@ -1494,7 +1499,8 @@ class DiatarMainController extends ChangeNotifier {
 
   Future<bool> _hasStartupDtxUpdate() async {
     try {
-      return hasEligibleStartupDtxUpdate(await loadDtxManagerItems());
+      final List<DtxManageItem> items = await loadDtxManagerItems();
+      return hasEligibleStartupDtxUpdate(items, libraryEmpty: _dtxLibraryEmpty);
     } catch (error) {
       debugPrint('Unable to check DTX updates at startup: $error');
       return false;
@@ -2559,13 +2565,14 @@ class DiatarMainController extends ChangeNotifier {
         await _showMediaPhase(DtzDownloadPhase.loadingBooks);
       }
       final List<DtxBook> loaded = await _loadBooksFromDisk();
+      _dtxLibraryEmpty = loaded.isEmpty;
       final List<DtxBook> enabled = loaded
           .where((DtxBook b) => !_disabledSongbooks.contains(b.fileName))
           .toList();
 
       if (loaded.isEmpty) {
         books = const <DtxBook>[];
-        if (!_startupDownloadDialogHandled) {
+        if (!_startupDownloadDialogHandled && _disabledSongbooks.isEmpty) {
           _startupDownloadDialogRequested = true;
         }
         final Directory dtxDir = await _resolveDtxDirectory();

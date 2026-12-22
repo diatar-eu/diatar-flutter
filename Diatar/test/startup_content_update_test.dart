@@ -10,6 +10,8 @@ import 'package:file/local.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _OfflineController extends DiatarMainController {
@@ -147,6 +149,37 @@ void main() {
           enabled ? 'statusSongbooksLoaded' : 'statusAllSongbooksDisabled',
         );
         expect(controller.shouldAutoOpenDownloadDialog, isFalse);
+      },
+    );
+  }
+
+  for (final bool allExcluded in [true, false]) {
+    test(
+      'empty library respects catalog exclusions: allExcluded=$allExcluded',
+      () async {
+        final client = MockClient((request) async {
+          final isDtxCatalog = request.url.path.endsWith(
+            '/enektarak/_list.php',
+          );
+          return http.Response(
+            isDtxCatalog ? 'first.dtx,1,1\nsecond.dtx,1,1\n' : '',
+            200,
+          );
+        });
+        addTearDown(client.close);
+        await http.runWithClient(() async {
+          final controller = DiatarMainController();
+          addTearDown(controller.dispose);
+          await controller.applySongbookOrder({
+            'first.dtx': false,
+            'second.dtx': !allExcluded,
+          });
+          expect(controller.statusCode, 'statusNoDtxFiles');
+          expect(controller.shouldAutoOpenDownloadDialog, isFalse);
+
+          await controller.checkStartupContentUpdates();
+          expect(controller.shouldAutoOpenDownloadDialog, !allExcluded);
+        }, () => client);
       },
     );
   }

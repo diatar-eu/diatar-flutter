@@ -154,7 +154,9 @@ bejegyzéseit és a csak általa használt fájlokat. Más megmaradó csomagok
 csak mindhárom lista betöltése után választható.
 
 Ha minden használatban lévő tétel naprakész, a letöltési ablak nem nyílik
-meg automatikusan.
+meg automatikusan. Ha nincs helyi DTX-kötet, de minden elérhető kötetet
+**Mellőzött** állapotúra állítottál, az üres könyvtár miatt sem nyílik
+meg az ablak. A **Letöltés** gombbal ilyenkor is megnyithatod.
 
 ## Zenék letöltése
 
