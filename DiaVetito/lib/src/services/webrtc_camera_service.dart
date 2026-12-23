@@ -49,13 +49,39 @@ class WebrtcCameraService {
     }
     final List<MediaDeviceInfo> all = await navigator.mediaDevices
         .enumerateDevices();
-    return <MediaDeviceInfo>[
-      ...<String, MediaDeviceInfo>{
-        for (final MediaDeviceInfo device in all)
-          if (device.kind == 'videoinput' && device.deviceId.isNotEmpty)
-            device.deviceId: device,
-      }.values,
-    ];
+    final Map<String, MediaDeviceInfo> cameras = <String, MediaDeviceInfo>{
+      for (final MediaDeviceInfo device in all)
+        if (device.kind == 'videoinput' && device.deviceId.isNotEmpty)
+          device.deviceId: device,
+    };
+    final String? activeDeviceId = _activeAndroidDeviceId;
+    if (activeDeviceId != null) {
+      cameras.putIfAbsent(
+        activeDeviceId,
+        () => MediaDeviceInfo(
+          deviceId: activeDeviceId,
+          kind: 'videoinput',
+          label: '',
+        ),
+      );
+    }
+    return cameras.values.toList();
+  }
+
+  String? get _activeAndroidDeviceId {
+    if (defaultTargetPlatform != TargetPlatform.android || !_active) {
+      return null;
+    }
+    final Object? id = _localStream
+        ?.getVideoTracks()
+        .single
+        .getSettings()['deviceId'];
+    if (id is! String || id.isEmpty) {
+      return null;
+    }
+    // Camera1 reports "Camera 0, Facing ..." on the track, but "0" in
+    // enumeration.
+    return RegExp(r'^Camera (\d+),').firstMatch(id)?.group(1) ?? id;
   }
 
   Future<MediaStream> _capture(String? deviceId) async {
@@ -95,7 +121,10 @@ class WebrtcCameraService {
   Future<void> switchDevice(String? deviceId) async {
     final RTCRtpSender? sender = _videoSender;
     final MediaStream? previous = _localStream;
-    if (_active && sender != null && previous != null) {
+    if (_active &&
+        sender != null &&
+        previous != null &&
+        (deviceId == null || deviceId != _activeAndroidDeviceId)) {
       final MediaStream stream = await _capture(deviceId);
       try {
         await sender.replaceTrack(stream.getVideoTracks().single);

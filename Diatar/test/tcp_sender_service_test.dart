@@ -8,6 +8,56 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'queues a camera request for its target, not another projector',
+    () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final connected = Completer<void>();
+      final received = Completer<List<int>>();
+      final packetTypes = <int>[];
+      Socket? client;
+      final sender = TcpSenderService(
+        onStatusChanged: (isConnected) {
+          if (isConnected && !connected.isCompleted) {
+            connected.complete();
+          }
+        },
+        onError: (_, __) {},
+        onCamera: (_, _) {},
+      );
+      server.listen((socket) {
+        client = socket;
+        final parser = ProjectionPacketParser();
+        socket.listen((chunk) {
+          for (final packet in parser.addChunk(chunk)) {
+            packetTypes.add(packet.type);
+            if (packet.type == RecTypes.scrSize && !received.isCompleted) {
+              received.complete(List.of(packetTypes));
+            }
+          }
+        });
+      });
+      addTearDown(() async {
+        await sender.stop();
+        client?.destroy();
+        await server.close();
+      });
+
+      await sender.start(['127.0.0.1:${server.port}']);
+      await connected.future.timeout(const Duration(seconds: 3));
+      sender.setCameraTargetKey('127.0.0.1:1');
+      await sender.sendCameraSignal(
+        const CameraSignal(kind: CameraSignalKind.request),
+      );
+      await sender.sendScreenSize(width: 1920, height: 1080);
+
+      expect(
+        await received.future.timeout(const Duration(seconds: 3)),
+        isNot(contains(RecTypes.camera)),
+      );
+    },
+  );
+
+  test(
     'replays only the current text slide after a full-screen image',
     () async {
       final ServerSocket server = await ServerSocket.bind(

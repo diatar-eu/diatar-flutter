@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:diatar_app/l10n/generated/app_localizations.dart';
 import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
 import 'package:diatar_app/src/services/pic_plc_service.dart';
@@ -6,11 +9,23 @@ import 'package:diatar_app/src/ui/home_page.dart';
 import 'package:diatar_app/src/ui/projection_controls.dart';
 import 'package:diatar_app/src/ui/settings_sheet.dart';
 import 'package:diatar_common/diatar_common.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _StartupController extends DiatarMainController {
+  @override
+  void notifyListeners() {}
+
+  @override
+  Future<void> restoreNavigationSession() async {}
+
+  @override
+  Future<void> checkStartupContentUpdates() async {}
+}
 
 class _Controller extends DiatarMainController {
   bool hasOrder = false;
@@ -130,6 +145,43 @@ void main() {
       messenger.setMockMethodCallHandler(channel, null);
     }
     audioEventChannels.clear();
+  });
+
+  test('startup requests the saved TCP camera without a tap', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final received = Completer<CameraSignal>();
+    final clients = <Socket>[];
+    final subscription = server.listen((client) {
+      clients.add(client);
+      final parser = ProjectionPacketParser();
+      client.listen((chunk) {
+        for (final packet in parser.addChunk(chunk)) {
+          if (packet.type == RecTypes.camera && !received.isCompleted) {
+            received.complete(decodeCameraSignal(packet.body));
+          }
+        }
+      });
+    });
+    SharedPreferences.setMockInitialValues({
+      'ShowCameraView': true,
+      'TcpTargets': ['127.0.0.1:${server.port}'],
+    });
+    final controller = _StartupController();
+    addTearDown(() async {
+      controller.dispose();
+      for (final client in clients) {
+        client.destroy();
+      }
+      await subscription.cancel();
+      await server.close();
+    });
+
+    await controller.init();
+
+    final signal = await received.future.timeout(const Duration(seconds: 5));
+    expect(signal.kind, CameraSignalKind.request);
   });
 
   testWidgets(

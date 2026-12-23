@@ -20,10 +20,14 @@ engedélyezheted, hogy a Diatár a helyi hálózaton keresztül kameraképet
 kérjen. A **Kamera forrás** listában válassz a beépített és a külső kamerák
 közül. Ha csatlakoztattál egy új kamerát, kattints az **Eszközök frissítése**
 gombra; ehhez nem kell leállítani a közvetítést.
+Androidon az éppen használt kamera akkor is a listában marad, ha a rendszer
+az eszközök frissítésekor nem sorolja fel.
 
 A **Mentés** azonnal alkalmazza a módosításokat, és a kapcsoló állapotát,
 valamint a kiválasztott kamerát újraindítás után is megjegyzi. A **Mégsem**
 elveti a módosításokat. Ha a mentett kamera nem érhető el, válassz másikat.
+Ha a Kántorszem be van kapcsolva a Diatárban, a program induláskor
+automatikusan kéri a kameraképet a kiválasztott TCP-vetítőtől.
 
 Az asztali Diatár kétoszlopos nézetében a kamera jobb alsó sarkában lévő
 **Kántorszem elhelyezése** menüben választhatsz: **Lebegő**, **Balra lent**

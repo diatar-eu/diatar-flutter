@@ -16,6 +16,83 @@ void main() {
     SystemPlatform.debugSetTvOsOverride(null);
   });
 
+  test('Android preserves an active camera missing from enumeration', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const channel = MethodChannel('FlutterWebRTC.Method');
+    const events = MethodChannel('FlutterWebRTC/peerConnectionEventpeer-1');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    bool enumeratesCamera = false;
+    int captures = 0;
+    messenger.setMockMethodCallHandler(events, (_) async => null);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'initialize':
+        case 'peerConnectionClose':
+        case 'streamDispose':
+          return null;
+        case 'getSources':
+          return {
+            'sources': [
+              if (enumeratesCamera)
+                {'deviceId': '0', 'label': 'USB camera', 'kind': 'videoinput'},
+            ],
+          };
+        case 'getUserMedia':
+          captures++;
+          return {
+            'streamId': 'stream-1',
+            'audioTracks': [],
+            'videoTracks': [
+              {
+                'id': 'video-1',
+                'label': 'video-1',
+                'kind': 'video',
+                'enabled': true,
+                'settings': {
+                  'deviceId': 'Camera 0, Facing back, Orientation 0',
+                },
+              },
+            ],
+          };
+        case 'createPeerConnection':
+          return {'peerConnectionId': 'peer-1'};
+        case 'addTrack':
+          return {
+            'senderId': 'sender-1',
+            'track': <String, Object>{},
+            'rtpParameters': {
+              'encodings': [],
+              'headerExtensions': [],
+              'codecs': [],
+              'rtcp': {'reducedSize': true},
+            },
+            'ownsTrack': false,
+          };
+        default:
+          fail('Unexpected WebRTC method: ${call.method}');
+      }
+    });
+    final service = _service();
+    addTearDown(() async {
+      await service.dispose();
+      messenger.setMockMethodCallHandler(events, null);
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    expect(await service.listDevices(), isEmpty);
+    expect(captures, 0);
+    await service.start();
+    expect((await service.listDevices()).single.deviceId, '0');
+    await service.switchDevice('0');
+    expect(captures, 1);
+    enumeratesCamera = true;
+    expect((await service.listDevices()).single.label, 'USB camera');
+    enumeratesCamera = false;
+    await service.stop(sendStop: false);
+    expect(await service.listDevices(), isEmpty);
+  });
+
   test(
     'Linux selects and switches cameras without renegotiating or a preview',
     () async {

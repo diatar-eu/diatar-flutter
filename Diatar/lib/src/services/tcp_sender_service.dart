@@ -285,7 +285,7 @@ class TcpSenderService {
       final Uint8List body = encodeCameraSignal(signal);
       final String? key = sourceKey ?? _cameraTargetKey;
       RawSocket? socket = key == null ? null : _clients[key];
-      if (socket == null && _clients.length == 1) {
+      if (key == null && _clients.length == 1) {
         socket = _clients.values.first;
       }
       if (socket == null) {

@@ -1239,6 +1239,9 @@ class DiatarMainController extends ChangeNotifier {
     await _cameraView.init();
     _configureSender();
     await _applyTransport();
+    if (cameraAvailable && settings.showCameraView && tcpConfigured) {
+      unawaited(requestCameraView());
+    }
     unawaited(checkStartupContentUpdates());
     if (diaVirtualBookSelected &&
         customOrderActive &&
