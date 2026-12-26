@@ -192,9 +192,18 @@ jobs:
         working-directory: ${{ matrix.app }}
         run: flutter pub get
 
+      - name: Set up Android Rust targets
+        # Cargokit builds from source when rustup is available. The irondash
+        # prebuilt library uses 4 KiB ELF alignment on 64-bit Android.
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
       - name: Build APK (Release)
         working-directory: ${{ matrix.app }}
         run: |
+          # Cargokit appends its own flags to CARGO_ENCODED_RUSTFLAGS.
+          export CARGO_ENCODED_RUSTFLAGS='-Clink-arg=-Wl,-z,max-page-size=16384'
           max_retries=3
           for i in $(seq 1 $max_retries); do
             if flutter build apk --release; then
@@ -208,6 +217,14 @@ jobs:
             rm -rf "$HOME/.gradle/caches/modules-2"
             sleep 15
           done
+
+      - name: Verify 16 KiB Android page size compatibility
+        working-directory: ${{ matrix.app }}
+        run: |
+          zipalign=$(find "${ANDROID_HOME}/build-tools" -type f -name zipalign | sort -V | tail -n 1)
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          "$zipalign" -c -P 16 4 "$apk"
+          python3 ../.github/scripts/check-android-page-size.py "$apk"
 
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
