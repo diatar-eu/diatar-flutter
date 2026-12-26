@@ -13,4 +13,8 @@ A Zsolozsma funkció a napi liturgia diáinak automatikus generálását segíti
 
 A Zsolozsma párbeszédablak jobb felső sarkában lévő frissítés gombbal letöltheted a kiválasztott év és a két szomszédos év hiányzó ZIP fájljait.
 
-Ha a hálózati betöltés nem sikerül, a Diatár a már letöltött éves ZIP-ből is meg tudja jeleníteni a napszakokat. Ha nincs használható helyi másolat, a párbeszédablak hozzáférési vagy letöltési hibát jelez; a ZIP frissítése gombbal újrapróbálhatod. Ettől külön üzenet jelzi, ha a kiválasztott naphoz nincs napszaklista.
+Ha a hálózati betöltés nem sikerül, a Diatár a már letöltött éves ZIP-ből is meg tudja jeleníteni a napszakokat. Ha nincs használható helyi másolat, a párbeszédablak hozzáférési hibát jelez. Ettől külön üzenet jelzi, ha a kiválasztott naphoz nincs napszaklista.
+
+### Kézi ZIP-import
+
+A zsolozsma.hu oldalról töltsd le a kívánt év magyar nyelvű **egyszerű verzió** ZIP-fájlját. A Zsolozsma ablakban kattints a **ZIP importálása** gombra, és válaszd ki a fájlt, kicsomagolás nélkül. A Diatár az importált évre vált, és annak napszaklistáját és imaszövegeit offline tölti be. Az importált csomagot az automatikus ZIP-frissítés nem törli; azonos év újbóli importálása lecseréli.

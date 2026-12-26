@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../utils/file_system_provider.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
+
+import 'download_transaction.dart';
 
 class ZsolozsmaDayPart {
   const ZsolozsmaDayPart({required this.title, required this.href});
@@ -53,6 +56,93 @@ class ZsolozsmaService {
   static const String _baseSiteUrl = 'https://breviar.sk';
   static const String _cgiUrl = 'https://breviar.sk/cgi-bin/l.cgi';
   static const String _webProxyUrl = 'https://diatar.eu/breviar.php';
+  static final RegExp _datedPartName = RegExp(
+    r'^(\d{2})(\d{2})(\d{2})_([0-9a-z]+)\.htm$',
+    caseSensitive: false,
+  );
+  static final RegExp _reservedArchiveName = RegExp(
+    r'^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)',
+    caseSensitive: false,
+  );
+
+  Directory _importDirectory(Directory storageDir) =>
+      storageDir.childDirectory('imported');
+
+  File _importedYearZip(Directory storageDir, int year) =>
+      _importDirectory(storageDir).childFile('$year.zip');
+
+  Future<List<int>> importedYears(Directory storageDir) async {
+    final directory = _importDirectory(storageDir);
+    if (!await directory.exists()) return const <int>[];
+
+    final years = <int>[];
+    final yearName = RegExp(r'^(\d{4})\.zip$');
+    await for (final entry in directory.list(followLinks: false)) {
+      if (entry is! File) continue;
+      final match = yearName.firstMatch(_fileName(entry.path));
+      if (match != null) years.add(int.parse(match[1]!));
+    }
+    return years;
+  }
+
+  Future<int> importYearArchive({
+    required Directory storageDir,
+    required XFile source,
+  }) async {
+    const int maxZipSize = 64 * 1024 * 1024;
+    if (await source.length() > maxZipSize) {
+      throw const FormatException('Year archive is too large');
+    }
+    final bytes = await source.readAsBytes();
+    final archive = _decodeArchive(bytes);
+    if (archive.files.length > 10000) {
+      throw const FormatException('Year archive has too many entries');
+    }
+    final datesByYear = <int, Set<DateTime>>{};
+    int totalSize = 0;
+    for (final entry in archive.files) {
+      if (entry.isSymbolicLink || _safeArchivePath(entry.name) == null) {
+        throw const FormatException('Unsafe year archive entry');
+      }
+      if (!entry.isFile) continue;
+      totalSize += entry.size;
+      if (totalSize > 512 * 1024 * 1024) {
+        throw const FormatException('Year archive expands beyond size limit');
+      }
+      final match = _datedPartName.firstMatch(_fileName(entry.name));
+      if (match == null) continue;
+      final code = _canonicalDayPartCodeFromPart(match[4]!);
+      if (code == null || !_isSupportedDayPartCode(code)) continue;
+      final date = DateTime(
+        2000 + int.parse(match[1]!),
+        int.parse(match[2]!),
+        int.parse(match[3]!),
+      );
+      if (date.month != int.parse(match[2]!) ||
+          date.day != int.parse(match[3]!)) {
+        continue;
+      }
+      (datesByYear[date.year] ??= <DateTime>{}).add(date);
+    }
+    final years = datesByYear.keys.toList()
+      ..sort((a, b) => datesByYear[b]!.length.compareTo(datesByYear[a]!.length));
+    if (years.isEmpty ||
+        (years.length > 1 &&
+            datesByYear[years[0]]!.length == datesByYear[years[1]]!.length)) {
+      throw const FormatException('No unambiguous liturgy year in archive');
+    }
+    final year = years.first;
+    final target = _importedYearZip(storageDir, year);
+    await storageDir.create(recursive: true);
+    await DownloadTransaction.run(target.parent, (transaction) async {
+      final name = '$year.zip';
+      await transaction.staged(name).writeAsBytes(bytes);
+      final cache = _extractedYearDirectory(storageDir, target);
+      if (await cache.exists()) await cache.delete(recursive: true);
+      await transaction.publish([name]);
+    });
+    return year;
+  }
 
   Future<ZsolozsmaSyncResult> ensureYearArchives({
     required Directory storageDir,
@@ -93,6 +183,7 @@ class ZsolozsmaService {
     final Map<int, String> failedByYear = <int, String>{};
 
     for (final int year in ordered) {
+      if (await _importedYearZip(storageDir, year).exists()) continue;
       final File localZip = FileSystemProvider.instance.file(
         '${storageDir.path}/$year.zip',
       );
@@ -131,10 +222,11 @@ class ZsolozsmaService {
     diag.writeln('date=${_formatIsoDate(date)}');
     diag.writeln('storageDir=${storageDir.path}');
 
-    final List<ZsolozsmaDayPart>? webParts = await _listDayPartsFromWeb(
-      date,
-      diag,
-    );
+    final File imported = _importedYearZip(storageDir, date.year);
+    final bool hasImported = await imported.exists();
+    final List<ZsolozsmaDayPart>? webParts = hasImported
+        ? null
+        : await _listDayPartsFromWeb(date, diag);
     if (webParts != null && webParts.isNotEmpty) {
       return ZsolozsmaDayPartsLoadResult(
         parts: webParts,
@@ -142,9 +234,9 @@ class ZsolozsmaService {
       );
     }
 
-    final File yearZip = FileSystemProvider.instance.file(
-      '${storageDir.path}/${date.year}.zip',
-    );
+    final File yearZip = hasImported
+        ? imported
+        : storageDir.fileSystem.file('${storageDir.path}/${date.year}.zip');
     if (!await yearZip.exists()) {
       diag.writeln('yearZip=${yearZip.path}');
       diag.writeln('yearZipExists=false');
@@ -355,7 +447,9 @@ class ZsolozsmaService {
     diag.writeln('hrefBase=$hrefBase');
     diag.writeln('partCode=${partCode ?? '-'}');
 
-    if (_isCgiHref(href)) {
+    final File imported = _importedYearZip(storageDir, date.year);
+    final bool hasImported = await imported.exists();
+    if (!hasImported && _isCgiHref(href)) {
       final String? cgiHtml = await _loadHtmlFromHref(href);
       if (cgiHtml != null) {
         diag.writeln('hrefDirectWeb=ok');
@@ -371,7 +465,9 @@ class ZsolozsmaService {
       }
     }
 
-    if (partCode != null) {
+    if (hasImported) {
+      diag.writeln('webFallback=skipped_imported_archive');
+    } else if (partCode != null) {
       final String? webHtml = await _loadDayPartHtmlFromWeb(
         date: date,
         partCode: partCode,
@@ -391,9 +487,9 @@ class ZsolozsmaService {
       diag.writeln('webFallback=skipped_no_part_code');
     }
 
-    final File yearZip = FileSystemProvider.instance.file(
-      '${storageDir.path}/${date.year}.zip',
-    );
+    final File yearZip = hasImported
+        ? imported
+        : storageDir.fileSystem.file('${storageDir.path}/${date.year}.zip');
     final bool yearZipExists = await yearZip.exists();
     if (!yearZipExists) {
       diag.writeln('yearZipExists=false');
@@ -543,11 +639,34 @@ class ZsolozsmaService {
     );
   }
 
+  String? _safeArchivePath(String name) {
+    final String normalized = name.replaceAll(r'\', '/');
+    if (normalized.startsWith('/') ||
+        normalized.contains(RegExp(r'[<>:"|?*\x00-\x1f]'))) {
+      return null;
+    }
+    final segments = normalized
+        .split('/')
+        .where((segment) => segment.isNotEmpty && segment != '.');
+    if (segments.isEmpty ||
+        segments.any(
+          (segment) =>
+              segment.endsWith('.') ||
+              segment.endsWith(' ') ||
+              _reservedArchiveName.hasMatch(segment),
+        )) {
+      return null;
+    }
+    return segments.join('/');
+  }
+
   Future<void> _extractArchiveToDisk(File zipFile, Directory targetDir) async {
     final List<int> bytes = await zipFile.readAsBytes();
     final Archive archive = ZipDecoder().decodeBytes(bytes);
     for (final ArchiveFile file in archive) {
-      final String path = '${targetDir.path}/${file.name}';
+      final String? relativePath = _safeArchivePath(file.name);
+      if (relativePath == null || file.isSymbolicLink) continue;
+      final String path = '${targetDir.path}/$relativePath';
       if (file.isFile) {
         final File outFile = FileSystemProvider.instance.file(path);
         await outFile.create(recursive: true);
@@ -666,17 +785,21 @@ class ZsolozsmaService {
     return zipTime.isAfter(extractedTime);
   }
 
+  Directory _extractedYearDirectory(Directory storageDir, File yearZip) {
+    final String yearName = _fileName(yearZip.path).replaceAll('.zip', '');
+    final String source = _fileName(yearZip.parent.path) == 'imported'
+        ? 'imported/'
+        : '';
+    return storageDir.fileSystem.directory(
+      '${storageDir.path}/_unzipped/$source$yearName',
+    );
+  }
+
   Future<Directory?> _prepareExtractedYearDirectory({
     required Directory storageDir,
     required File yearZip,
   }) async {
-    final String yearName = _fileName(yearZip.path).replaceAll('.zip', '');
-    final Directory cacheRoot = FileSystemProvider.instance.directory(
-      '${storageDir.path}/_unzipped',
-    );
-    final Directory yearDir = FileSystemProvider.instance.directory(
-      '${cacheRoot.path}/$yearName',
-    );
+    final Directory yearDir = _extractedYearDirectory(storageDir, yearZip);
 
     final bool mustExtract =
         !await yearDir.exists() ||
@@ -932,10 +1055,15 @@ class ZsolozsmaService {
       }
     }
 
-    final Uri baseUri = Uri.file(currentPath);
+    final paths = rootDir.fileSystem.path;
+    final Uri baseUri = paths.toUri(paths.absolute(currentPath));
     final Uri resolved = baseUri.resolve(trimmed);
     if (resolved.scheme == 'file') {
-      return resolved.toFilePath();
+      if (resolved.host.isNotEmpty) return null;
+      final String candidate = paths.normalize(paths.fromUri(resolved));
+      return paths.isWithin(paths.absolute(rootDir.path), candidate)
+          ? candidate
+          : null;
     }
 
     final String localName = _fileName(resolved.toString()).toLowerCase();

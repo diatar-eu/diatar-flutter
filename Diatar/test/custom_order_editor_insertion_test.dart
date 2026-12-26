@@ -1,15 +1,88 @@
 import 'package:diatar_app/l10n/generated/app_localizations.dart';
 import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
 import 'package:diatar_app/src/services/song_search_service.dart';
+import 'package:diatar_app/src/services/zsolozsma_service.dart';
 import 'package:diatar_app/src/ui/custom_order_editor_sheet.dart';
 import 'package:diatar_app/src/ui/song_search_sheet.dart';
 import 'package:diatar_common/diatar_common.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _ZsolozsmaController extends DiatarMainController {
+  String? importedPath;
+  DateTime? loadedDate;
+
+  @override
+  Future<int> importZsolozsmaArchive(XFile source) async {
+    importedPath = source.path;
+    return 2025;
+  }
+
+  @override
+  Future<ZsolozsmaDayPartsLoadResult> loadZsolozsmaDayParts(
+    DateTime date, {
+    bool syncArchives = false,
+  }) async {
+    loadedDate = date;
+    return importedPath == null
+        ? const ZsolozsmaDayPartsLoadResult(
+            parts: [],
+            diagnostics: 'HTTP 403',
+            loadFailed: true,
+          )
+        : const ZsolozsmaDayPartsLoadResult(
+            parts: [ZsolozsmaDayPart(title: 'Imported prayer', href: '01.htm')],
+            diagnostics: '',
+          );
+  }
+}
+
 void main() {
+  testWidgets('Zsolozsma offers ZIP import after a load failure', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const audio = MethodChannel('xyz.luan/audioplayers');
+    const zipPicker = MethodChannel('diatar.eu/zip_import');
+    messenger.setMockMethodCallHandler(audio, (_) async => null);
+    messenger.setMockMethodCallHandler(zipPicker, (_) async => 'annual.zip');
+    addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
+    addTearDown(() => messenger.setMockMethodCallHandler(zipPicker, null));
+
+    final controller = _ZsolozsmaController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('hu'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: CustomOrderEditorPanel(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomOrderEditorPanel)),
+    )!;
+    await tester.tap(find.byTooltip(l10n.zsolozsmaTooltip));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.zsolozsmaLoadFailed), findsOneWidget);
+    await tester.tap(find.text(l10n.zsolozsmaImportZip));
+    await tester.pumpAndSettle();
+
+    expect(controller.importedPath, 'annual.zip');
+    expect(controller.loadedDate?.year, 2025);
+    expect(find.text('Imported prayer'), findsOneWidget);
+    expect(find.text(l10n.zsolozsmaLoadFailed), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   for (final fromSearch in <bool>[false, true]) {
     testWidgets(
       'inserting verses ${fromSearch ? 'from search' : 'from the song picker'} '

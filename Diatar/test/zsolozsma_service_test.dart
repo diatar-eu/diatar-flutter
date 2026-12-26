@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:diatar_app/src/services/zsolozsma_service.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -96,5 +98,95 @@ void main() {
     expect(result.parts, isEmpty);
     expect(result.loadFailed, isTrue);
     expect(result.diagnostics, contains('archiveDecode=error'));
+  });
+
+  XFile zip(Map<String, String> files) {
+    final archive = Archive();
+    for (final entry in files.entries) {
+      archive.addFile(ArchiveFile.string(entry.key, entry.value));
+    }
+    return XFile.fromData(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      name: 'renamed.zip',
+    );
+  }
+
+  test('an imported archive lists and loads prayers without network', () async {
+    final service = ZsolozsmaService();
+    final year = await service.importYearArchive(
+      storageDir: storageDir,
+      source: zip({
+        '261226_01.htm': '<html><body>Offline prayer</body></html>',
+      }),
+    );
+    expect(year, 2026);
+
+    final requests = <Uri>[];
+    final client = MockClient((request) async {
+      requests.add(request.url);
+      return http.Response('', 403);
+    });
+    addTearDown(client.close);
+    await http.runWithClient(() async {
+      final result = await service.listDayPartsWithDiagnostics(
+        storageDir: storageDir,
+        date: date,
+      );
+      expect(result.loadFailed, isFalse);
+      final prayer = await service.loadDayPartHtml(
+        storageDir: storageDir,
+        date: date,
+        part: result.parts.single,
+      );
+      expect(prayer.html, contains('Offline prayer'));
+      expect(requests, isEmpty);
+
+      await service.ensureYearArchives(
+        storageDir: storageDir,
+        centerYear: 2028,
+      );
+      expect(await service.importedYears(storageDir), [2026]);
+      final afterSync = await service.listDayPartsWithDiagnostics(
+        storageDir: storageDir,
+        date: date,
+      );
+      expect(afterSync.parts.single.href, '261226_01.htm');
+    }, () => client);
+  });
+
+  test('rejecting an invalid ZIP does not replace a valid import', () async {
+    final service = ZsolozsmaService();
+    await service.importYearArchive(
+      storageDir: storageDir,
+      source: zip({'261226_01.htm': '<html>Original</html>'}),
+    );
+    final installed = storageDir
+        .childDirectory('imported')
+        .childFile('2026.zip');
+    final original = await installed.readAsBytes();
+
+    for (final invalid in [
+      zip({'unrelated.htm': '<html>Unrelated</html>'}),
+      zip({
+        '261226_01.htm': '<html>Replacement</html>',
+        r'..\outside.htm': '<html>Outside</html>',
+      }),
+    ]) {
+      await expectLater(
+        service.importYearArchive(storageDir: storageDir, source: invalid),
+        throwsFormatException,
+      );
+      expect(await installed.readAsBytes(), original);
+    }
+
+    await service.importYearArchive(
+      storageDir: storageDir,
+      source: zip({'261226_02.htm': '<html>Replacement</html>'}),
+    );
+    final result = await service.listDayPartsWithDiagnostics(
+      storageDir: storageDir,
+      date: date,
+    );
+    expect(result.parts.single.href, '261226_02.htm');
   });
 }

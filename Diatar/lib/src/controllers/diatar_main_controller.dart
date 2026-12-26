@@ -2231,6 +2231,14 @@ class DiatarMainController extends ChangeNotifier {
     );
   }
 
+  Future<int> importZsolozsmaArchive(XFile source) async {
+    final Directory dir = await _resolveZsolozsmaDirectory();
+    return _zsolozsmaService.importYearArchive(storageDir: dir, source: source);
+  }
+
+  Future<List<int>> getZsolozsmaImportedYears() async =>
+      _zsolozsmaService.importedYears(await _resolveZsolozsmaDirectory());
+
   Future<ZsolozsmaSyncResult> syncZsolozsmaArchives({int? centerYear}) async {
     final int year = centerYear ?? DateTime.now().year;
     final Directory dir = await _resolveZsolozsmaDirectory();

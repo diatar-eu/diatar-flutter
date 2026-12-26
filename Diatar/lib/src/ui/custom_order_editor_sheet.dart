@@ -22,6 +22,7 @@ import '../utils/custom_entry_labels.dart';
 import '../utils/escape_sequences.dart';
 import '../utils/friendly_path.dart';
 import '../utils/ios_platform.dart';
+import '../services/android_zip_import_picker.dart';
 import '../services/song_search_service.dart';
 import '../services/desktop_projector_bridge.dart';
 import '../services/macos_file_panels.dart';
@@ -3464,6 +3465,7 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
   bool _loading = false;
   bool _syncing = false;
   bool _loadFailed = false;
+  bool _importFailed = false;
   List<ZsolozsmaDayPart> _parts = const <ZsolozsmaDayPart>[];
 
   @override
@@ -3479,6 +3481,7 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
       _loading = true;
       _syncing = syncArchives;
       _loadFailed = false;
+      _importFailed = false;
     });
     try {
       final ZsolozsmaDayPartsLoadResult result = await widget.controller
@@ -3508,15 +3511,58 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
     }
   }
 
+  Future<void> _importZip() async {
+    setState(() {
+      _loading = true;
+      _importFailed = false;
+    });
+    XFile? androidFile;
+    try {
+      final XFile? file;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        file = androidFile = await pickAndroidZipImportFile();
+      } else {
+        final List<XFile> files = await DesktopProjectorBridge.instance
+            .runWithNativeDialog(
+              () => showFileOpenPanel(extensions: const <String>['zip']),
+            );
+        file = files.firstOrNull;
+      }
+      if (!mounted || file == null) return;
+      final int year = await widget.controller.importZsolozsmaArchive(file);
+      if (!mounted) return;
+      final int month = _selectedDate.month;
+      final int day = math.min(
+        _selectedDate.day,
+        DateTime(year, month + 1, 0).day,
+      );
+      _selectedDate = DateTime(year, month, day);
+      await _load(syncArchives: false);
+    } catch (_) {
+      if (mounted) setState(() => _importFailed = true);
+    } finally {
+      if (androidFile != null) {
+        try {
+          await deleteAndroidZipImportFile(androidFile.path);
+        } catch (e) {
+          debugPrint('Could not clean up the staged Zsolozsma ZIP: $e');
+        }
+      }
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _pickDate() async {
     final DateTime now = DateTime.now();
+    final years = await widget.controller.getZsolozsmaImportedYears();
+    if (!mounted || _loading) return;
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime(now.year - 1, 1, 1),
-      lastDate: DateTime(now.year + 1, 12, 31),
+      firstDate: DateTime(years.fold(now.year - 1, math.min), 1, 1),
+      lastDate: DateTime(years.fold(now.year + 1, math.max), 12, 31),
     );
-    if (picked == null) {
+    if (!mounted || picked == null) {
       return;
     }
     setState(() {
@@ -3569,6 +3615,11 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
               ],
             ),
             const SizedBox(height: 12),
+            if (_importFailed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(l10n.zsolozsmaImportFailed),
+              ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
@@ -3610,6 +3661,11 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
         ),
       ),
       actions: <Widget>[
+        TextButton.icon(
+          onPressed: _loading ? null : _importZip,
+          icon: const Icon(Icons.file_upload_outlined),
+          label: Text(l10n.zsolozsmaImportZip),
+        ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.close),
