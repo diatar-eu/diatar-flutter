@@ -3,6 +3,7 @@ import 'package:diatar_app/src/services/pic_plc_service.dart';
 import 'package:diatar_app/src/ui/settings_sheet.dart';
 import 'package:diatar_common/diatar_common.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +74,31 @@ void main() {
     );
     l10n = await AppLocalizations.delegate.load(const Locale('hu'));
   });
+
+  testWidgets(
+    'Android backup import opens the streaming ZIP picker',
+    (tester) async {
+      const picker = MethodChannel('diatar.eu/zip_import');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(picker, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+
+      await _openSettings(tester);
+      await _press(tester, l10n.settingsFilesTitle);
+      await _press(tester, l10n.diatarImportButton);
+
+      expect(calls, ['pickZipToCache']);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(l10n.diatarImportButton), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets('save lists all hotkey conflicts until explicitly acknowledged', (
     tester,
