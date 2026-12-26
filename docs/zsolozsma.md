@@ -20,3 +20,5 @@ Ha a hálózati betöltés nem sikerül, a Diatár a már letöltött éves ZIP-
 A zsolozsma.hu oldalról töltsd le a kívánt év magyar nyelvű **egyszerű verzió** ZIP-fájlját. A Zsolozsma ablakban kattints a **ZIP importálása** gombra, és válaszd ki a fájlt, kicsomagolás nélkül. A Diatár az importált évre vált, és annak napszaklistáját és imaszövegeit offline tölti be. Az importált csomagot az automatikus ZIP-frissítés nem törli; azonos év újbóli importálása lecseréli.
 
 A diasorok előállítása a 2026-os és a 2027-es ZIP eltérő HTML-jelöléseit is kezeli.
+
+A Diatár a ZIP napi listájában hivatkozott imaórát tölti be. Ha a fájl hiányzik, nem helyettesíti egy másik nap vagy változat anyagával.

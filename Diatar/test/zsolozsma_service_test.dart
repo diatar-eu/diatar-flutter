@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:diatar_app/src/services/zsolozsma_decode_breviar.dart';
 import 'package:diatar_app/src/services/zsolozsma_service.dart';
 import 'package:file/file.dart';
 import 'package:file/local.dart';
@@ -76,7 +77,7 @@ void main() {
 
   test('a local ZIP provides dayparts despite an HTTP rejection', () async {
     final overview = utf8.encode(
-      '<html><a href="261226_01.htm">Daypart</a></html>',
+      '<html><a href="261226_0i.htm">Daypart</a></html>',
     );
     final archive = Archive()
       ..addFile(ArchiveFile('261226.htm', overview.length, overview));
@@ -87,7 +88,7 @@ void main() {
     final result = await load((_) async => http.Response('', 403));
 
     expect(result.loadFailed, isFalse);
-    expect(result.parts.single.href, '261226_01.htm');
+    expect(result.parts.single.href, '261226_0i.htm');
   });
 
   test('a corrupt local ZIP is not mistaken for an empty day', () async {
@@ -102,14 +103,21 @@ void main() {
 
   test('accepts a web prayer identified by its new heading class', () async {
     const html = '<html><div class="tts-heading">Prayer title</div></html>';
-    final client = MockClient((_) async => http.Response(html, 200));
+    final client = MockClient((request) async {
+      expect(request.url.queryParameters['p'], 'mi');
+      return http.Response(html, 200);
+    });
     addTearDown(client.close);
 
     final result = await http.runWithClient(
       () => ZsolozsmaService().loadDayPartHtml(
         storageDir: storageDir,
         date: date,
-        part: const ZsolozsmaDayPart(title: 'Prayer', href: '261226_01.htm'),
+        part: const ZsolozsmaDayPart(
+          title: 'Prayer',
+          href:
+              'https://breviar.sk/cgi-bin/l.cgi?qt=pdt&j=hu&d=26&m=12&r=2026&p=mi',
+        ),
       ),
       () => client,
     );
@@ -133,7 +141,7 @@ void main() {
     final year = await service.importYearArchive(
       storageDir: storageDir,
       source: zip({
-        '261226_01.htm': '<html><body>Offline prayer</body></html>',
+        '261226_0i.htm': '<html><body>Offline prayer</body></html>',
       }),
     );
     expect(year, 2026);
@@ -167,7 +175,7 @@ void main() {
         storageDir: storageDir,
         date: date,
       );
-      expect(afterSync.parts.single.href, '261226_01.htm');
+      expect(afterSync.parts.single.href, '261226_0i.htm');
     }, () => client);
   });
 
@@ -175,7 +183,7 @@ void main() {
     final service = ZsolozsmaService();
     await service.importYearArchive(
       storageDir: storageDir,
-      source: zip({'261226_01.htm': '<html>Original</html>'}),
+      source: zip({'261226_0i.htm': '<html>Original</html>'}),
     );
     final installed = storageDir
         .childDirectory('imported')
@@ -185,7 +193,7 @@ void main() {
     for (final invalid in [
       zip({'unrelated.htm': '<html>Unrelated</html>'}),
       zip({
-        '261226_01.htm': '<html>Replacement</html>',
+        '261226_0i.htm': '<html>Replacement</html>',
         r'..\outside.htm': '<html>Outside</html>',
       }),
     ]) {
@@ -206,4 +214,64 @@ void main() {
     );
     expect(result.parts.single.href, '261226_02.htm');
   });
+
+  test(
+    'uses the exact January 2 invitatory selected in the overview',
+    () async {
+      final service = ZsolozsmaService();
+      final day = DateTime(2027, 1, 2);
+      String prayer(String opening) =>
+          '<html><div class="tts-heading"></div>'
+          '<div class="respons"><p class="respV">$opening</p></div></html>';
+      await service.importYearArchive(
+        storageDir: storageDir,
+        source: zip({
+          '2701-jan/270101_0i.htm': prayer('Wrong date'),
+          '2701-jan/270101_01.htm': prayer('Istenem, jöjj segítségemre!'),
+          '2701-jan/270102_0i.htm': prayer('Wrong variant'),
+          '2701-jan/270102_1i.htm': prayer('Nyisd meg, Uram, ajkamat,'),
+          '2701-jan/270102_1c.htm': prayer('Reading'),
+          '2701-jan/270102.htm': '''
+          <html>
+            <a href="270101_0i.htm">Previous day</a>
+            <a href="270102_1i.htm">imádságra hívás</a>
+            <a href="270102_1c.htm">olvasmányos imaóra</a>
+            <a href="270102_12.htm">délben</a>
+            <a href="270102_12d.htm">(alt)</a>
+          </html>
+        ''',
+        }),
+      );
+
+      final list = await service.listDayPartsWithDiagnostics(
+        storageDir: storageDir,
+        date: day,
+      );
+      expect(list.parts.map((part) => part.href), [
+        '270102_1i.htm',
+        '270102_1c.htm',
+        '270102_12.htm',
+      ]);
+      expect(list.parts.first.title, 'Imádságra hívás');
+      final html = await service.loadDayPartHtml(
+        storageDir: storageDir,
+        date: day,
+        part: list.parts.first,
+      );
+      final slides = ZsolozsmaBreviarDecoder().decode(html.html!);
+      expect(slides.first.lines.first, 'V: Nyisd meg, Uram, ajkamat,');
+
+      final missing = await service.loadDayPartHtml(
+        storageDir: storageDir,
+        date: day,
+        part: const ZsolozsmaDayPart(title: 'Prayer', href: '270102_2i.htm'),
+      );
+      expect(missing.html, isNull);
+      final noOverview = await service.listDayPartsWithDiagnostics(
+        storageDir: storageDir,
+        date: DateTime(2027, 1, 1),
+      );
+      expect(noOverview.parts.single.href, '270101_0i.htm');
+    },
+  );
 }

@@ -112,8 +112,8 @@ class ZsolozsmaService {
       }
       final match = _datedPartName.firstMatch(_fileName(entry.name));
       if (match == null) continue;
-      final code = _canonicalDayPartCodeFromPart(match[4]!);
-      if (code == null || !_isSupportedDayPartCode(code)) continue;
+      final code = _archivePrayerCode(match[4]!);
+      if (code == null) continue;
       final date = DateTime(
         2000 + int.parse(match[1]!),
         int.parse(match[2]!),
@@ -307,7 +307,7 @@ class ZsolozsmaService {
         if (!file.isFile) {
           continue;
         }
-        if (file.name.toUpperCase().endsWith(daySuffix)) {
+        if (_fileName(file.name).toUpperCase() == daySuffix) {
           dayFile = file;
           break;
         }
@@ -326,7 +326,10 @@ class ZsolozsmaService {
       }
       archiveDayFileName = dayFile.name;
       diag.writeln('archiveDayFile=$archiveDayFileName');
-      String decoded = _decodeBytes(dayFile.content);
+      String decoded = _decodeArchiveTextBytes(
+        dayFile.content,
+        uncompressedSize: dayFile.size,
+      );
       if (!_looksLikeHtml(decoded)) {
         diag.writeln('archiveDayLooksLikeHtml=false');
         final _ExtractedDayHtml? fallback = await _loadDayHtmlViaExtraction(
@@ -391,6 +394,7 @@ class ZsolozsmaService {
           await _listDayPartsFromExtractedOverview(
             storageDir: storageDir,
             date: date,
+            yearZip: yearZip,
           );
       diag.writeln('extractedOverviewMatches=${extractedOverview.length}');
       if (extractedOverview.isNotEmpty) {
@@ -441,7 +445,8 @@ class ZsolozsmaService {
         '${date.day.toString().padLeft(2, '0')}';
     final String href = part.href.trim();
     final String hrefBase = _fileName(href);
-    final String? partCode = _extractPartCodeFromHref(href);
+    final String? partCode = _canonicalDayPartCode(href);
+    final bool isArchivePart = _datedPartName.hasMatch(hrefBase);
     diag.writeln('date=$isoDate');
     diag.writeln('storageDir=${storageDir.path}');
     diag.writeln('href=$href');
@@ -466,28 +471,6 @@ class ZsolozsmaService {
       }
     }
 
-    if (hasImported) {
-      diag.writeln('webFallback=skipped_imported_archive');
-    } else if (partCode != null) {
-      final String? webHtml = await _loadDayPartHtmlFromWeb(
-        date: date,
-        partCode: partCode,
-      );
-      if (webHtml != null && _looksLikeValidPrayerHtml(webHtml)) {
-        diag.writeln('webFallback=ok');
-        diag.writeln(
-          'webUrl=${_buildDayPartUri(date: date, partCode: partCode)}',
-        );
-        return ZsolozsmaDayPartHtmlResult(
-          html: webHtml,
-          diagnostics: diag.toString().trimRight(),
-        );
-      }
-      diag.writeln('webFallback=failed');
-    } else {
-      diag.writeln('webFallback=skipped_no_part_code');
-    }
-
     final File yearZip = hasImported
         ? imported
         : storageDir.fileSystem.file('${storageDir.path}/${date.year}.zip');
@@ -501,11 +484,10 @@ class ZsolozsmaService {
       try {
         final Archive archive = _decodeArchive(await yearZip.readAsBytes());
         diag.writeln('archiveDecode=ok');
-        ArchiveFile? file = _findArchiveFileByHref(
-          archive: archive,
-          href: href,
-        );
-        if (file == null && partCode != null) {
+        ArchiveFile? file;
+        if (isArchivePart && hrefBase.startsWith('${yymmdd}_')) {
+          file = _findArchiveFileByHref(archive: archive, href: href);
+        } else if (!isArchivePart && partCode != null) {
           file = _findArchiveFileByPartCode(
             archive: archive,
             yymmdd: yymmdd,
@@ -558,11 +540,14 @@ class ZsolozsmaService {
       }
 
       try {
-        final _ExtractedDayHtml? extracted = await _loadHrefHtmlViaExtraction(
-          storageDir: storageDir,
-          yearZip: yearZip,
-          href: href,
-        );
+        final _ExtractedDayHtml? extracted =
+            isArchivePart && hrefBase.startsWith('${yymmdd}_')
+            ? await _loadHrefHtmlViaExtraction(
+                storageDir: storageDir,
+                yearZip: yearZip,
+                href: href,
+              )
+            : null;
         if (extracted != null && _looksLikeHtml(extracted.html)) {
           diag.writeln('extractHref=ok');
           diag.writeln('extractHrefFile=${extracted.dayFilePath}');
@@ -571,7 +556,7 @@ class ZsolozsmaService {
             diagnostics: diag.toString().trimRight(),
           );
         }
-        if (partCode != null) {
+        if (!isArchivePart && partCode != null) {
           final _ExtractedDayHtml? byCode =
               await _loadPartCodeHtmlViaExtraction(
                 storageDir: storageDir,
@@ -837,7 +822,7 @@ class ZsolozsmaService {
         continue;
       }
       final String name = _fileName(entity.path).toUpperCase();
-      if (name.endsWith(daySuffix)) {
+      if (name == daySuffix) {
         return entity.path;
       }
     }
@@ -871,27 +856,26 @@ class ZsolozsmaService {
     required String yymmdd,
     required String partCode,
   }) async {
-    final String expectedBase = '${yymmdd}_$partCode.htm'.toUpperCase();
-    final String suffix = '_$partCode.HTM';
+    String? best;
     await for (final FileSystemEntity entity in rootDir.list(recursive: true)) {
       if (entity is! File) {
         continue;
       }
-      final String base = _fileName(entity.path).toUpperCase();
-      if (base == expectedBase || base.endsWith(suffix)) {
-        return entity.path;
+      final String base = _fileName(entity.path).toLowerCase();
+      if (base.startsWith('${yymmdd}_') &&
+          _canonicalDayPartCode(base) == partCode &&
+          (best == null || base.compareTo(_fileName(best).toLowerCase()) < 0)) {
+        best = entity.path;
       }
     }
-    return null;
+    return best;
   }
 
   Future<List<ZsolozsmaDayPart>> _listDayPartsFromExtractedOverview({
     required Directory storageDir,
     required DateTime date,
+    required File yearZip,
   }) async {
-    final File yearZip = FileSystemProvider.instance.file(
-      '${storageDir.path}/${date.year}.zip',
-    );
     final Directory? yearDir = await _prepareExtractedYearDirectory(
       storageDir: storageDir,
       yearZip: yearZip,
@@ -1043,7 +1027,7 @@ class ZsolozsmaService {
           final String? candidate = await _findExtractedFileByPartCode(
             rootDir: rootDir,
             yymmdd: dayPrefix,
-            partCode: _canonicalDayPartCodeFromPart(p) ?? p,
+            partCode: _webPrayerCode(p) ?? p,
           );
           if (candidate != null) {
             return candidate;
@@ -1230,10 +1214,9 @@ class ZsolozsmaService {
 
     for (final dom.Element form in document.querySelectorAll('form[action]')) {
       final String action = (form.attributes['action'] ?? '').trim();
+      final String? target = _dayPartHref(action, date: date, dayPrefix: dayPrefix);
       final String? code = _canonicalDayPartCode(action);
-      if (code == null ||
-          !_isSupportedDayPartCode(code) ||
-          !seenCodes.add(code)) {
+      if (target == null || code == null || !seenCodes.add(code)) {
         continue;
       }
 
@@ -1249,7 +1232,7 @@ class ZsolozsmaService {
       fromForms.add(
         ZsolozsmaDayPart(
           title: title,
-          href: _normalizedDayPartHref(dayPrefix: dayPrefix, code: code),
+          href: target,
         ),
       );
     }
@@ -1263,10 +1246,9 @@ class ZsolozsmaService {
 
     for (final dom.Element anchor in document.querySelectorAll('a[href]')) {
       final String href = (anchor.attributes['href'] ?? '').trim();
+      final String? target = _dayPartHref(href, date: date, dayPrefix: dayPrefix);
       final String? code = _canonicalDayPartCode(href);
-      if (code == null ||
-          !_isSupportedDayPartCode(code) ||
-          !seenCodes.add(code)) {
+      if (target == null || code == null || !seenCodes.add(code)) {
         continue;
       }
 
@@ -1281,7 +1263,7 @@ class ZsolozsmaService {
       fromAnchors.add(
         ZsolozsmaDayPart(
           title: title,
-          href: _normalizedDayPartHref(dayPrefix: dayPrefix, code: code),
+          href: target,
         ),
       );
     }
@@ -1296,110 +1278,80 @@ class ZsolozsmaService {
         '${date.day.toString().padLeft(2, '0')}';
   }
 
-  String _normalizedDayPartHref({
+  String? _dayPartHref(
+    String target, {
+    required DateTime date,
     required String dayPrefix,
-    required String code,
   }) {
-    return '${dayPrefix}_$code.htm';
+    final String? p = _webPartParameter(target);
+    if (p != null) return _buildDayPartUri(date: date, partCode: p).toString();
+
+    final String file = _fileName(target);
+    return file.startsWith('${dayPrefix}_') && _datedPartName.hasMatch(file)
+        ? file
+        : null;
   }
 
-  String? _canonicalDayPartCode(String rawTarget) {
-    final String target = rawTarget.trim();
-    if (target.isEmpty) {
-      return null;
-    }
-
+  String? _webPartParameter(String target) {
     final Uri? uri = Uri.tryParse(target);
-    if (uri != null) {
-      final String qt = uri.queryParameters['qt'] ?? '';
-      final String p = (uri.queryParameters['p'] ?? '').trim().toLowerCase();
-      if (qt == 'pdt' && p.isNotEmpty && p != '*') {
-        return _canonicalDayPartCodeFromPart(p);
-      }
-    }
-
-    final String base = _fileName(target).toLowerCase();
-    final RegExpMatch? match = RegExp(
-      r'^[0-9]{6}_([0-9a-z]+)\.htm$',
-      caseSensitive: false,
-    ).firstMatch(base);
-    if (match == null) {
-      return null;
-    }
-
-    return _canonicalDayPartCodeFromPart(match.group(1)!);
+    if (uri == null || uri.queryParameters['qt'] != 'pdt') return null;
+    final String? p = uri.queryParameters['p']?.trim().toLowerCase();
+    return p != null && _webPrayerCode(p) != null ? p : null;
   }
 
-  String? _canonicalDayPartCodeFromPart(String partCode) {
-    final String normalized = partCode.trim().toLowerCase();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    String canonical = normalized;
-
-    // breviar overview pages often use symbolic daypart codes.
-    switch (canonical) {
-      case 'mi':
-        return '01';
-      case 'mpc':
-        return '02';
-      case 'mrch':
-        return '03';
-      case 'mpred':
-        return '09';
-      case 'mna':
-        return '0c';
-      case 'mpo':
-        return '0i';
-      case 'mv':
-        return '0k';
-      case 'mk':
-        return '0r';
-    }
-
-    if (canonical.endsWith('d') && canonical.length > 1) {
-      canonical = canonical.substring(0, canonical.length - 1);
-    }
-
-    if (canonical.length == 1 && RegExp(r'^[0-9a-z]$').hasMatch(canonical)) {
-      canonical = '0$canonical';
-    }
-
-    return canonical;
+  String? _canonicalDayPartCode(String target) {
+    final String? p = _webPartParameter(target);
+    if (p != null) return _webPrayerCode(p);
+    final match = _datedPartName.firstMatch(_fileName(target));
+    return match == null ? null : _archivePrayerCode(match[4]!);
   }
 
-  bool _isSupportedDayPartCode(String code) {
-    switch (code) {
-      case '01':
-      case '02':
-      case '03':
-      case '09':
-      case '0c':
-      case '0i':
-      case '0k':
-      case '0r':
-        return true;
+  String? _webPrayerCode(String p) => switch (p) {
+    'mi' || 'mpc' || 'mrch' || 'mpred' || 'mna' || 'mpo' || 'mv' || 'mk' => p,
+    _ => _archivePrayerCode(p),
+  };
+
+  // ZIP names encode the liturgical variant first, then the prayer type.
+  String? _archivePrayerCode(String code) {
+    final String value = code.toLowerCase();
+    if (value.length < 2 ||
+        !RegExp(r'^[0-9]$').hasMatch(value[0]) ||
+        (value.length != 2 &&
+            !(value.length == 3 &&
+                value.endsWith('d') &&
+                '239'.contains(value[1])))) {
+      return null;
     }
-    return false;
+    return switch (value[1]) {
+      'i' => 'mi',
+      'c' => 'mpc',
+      'r' => 'mrch',
+      '9' => 'mpred',
+      '2' => 'mna',
+      '3' => 'mpo',
+      'v' => 'mv',
+      'k' => 'mk',
+      _ => null,
+    };
   }
 
   String _titleForPartCode({required String code, required String fallback}) {
     switch (code) {
-      case '01':
+      case 'mi':
         return 'Imádságra hívás';
-      case '02':
+      case 'mpc':
         return 'Olvasmányos imaóra';
-      case '03':
+      case 'mrch':
         return 'Reggeli dicséret';
-      case '09':
+      case 'mpred':
         return 'Délelőtt';
-      case '0c':
+      case 'mna':
         return 'Délben';
-      case '0i':
+      case 'mpo':
         return 'Délután';
-      case '0k':
+      case 'mv':
         return 'Esti dicséret';
-      case '0r':
+      case 'mk':
         return 'Befejező imaóra';
     }
     return fallback;
@@ -1443,43 +1395,24 @@ class ZsolozsmaService {
     return null;
   }
 
-  String? _extractPartCode(String hrefBase) {
-    final RegExpMatch? match = RegExp(
-      r'^[0-9]{6}_([0-9a-z]+)\.htm$',
-      caseSensitive: false,
-    ).firstMatch(hrefBase);
-    return match?.group(1)?.toLowerCase();
-  }
-
-  String? _extractPartCodeFromHref(String href) {
-    final Uri? uri = Uri.tryParse(href.trim());
-    if (uri != null) {
-      final String p = (uri.queryParameters['p'] ?? '').trim().toLowerCase();
-      if (p.isNotEmpty && p != '*' && RegExp(r'^[0-9a-z]+$').hasMatch(p)) {
-        return p;
-      }
-    }
-    final String hrefBase = _fileName(href);
-    return _extractPartCode(hrefBase);
-  }
-
   ArchiveFile? _findArchiveFileByPartCode({
     required Archive archive,
     required String yymmdd,
     required String partCode,
   }) {
-    final String expectedBase = '${yymmdd}_$partCode.htm'.toUpperCase();
-    final String suffix = '_$partCode.HTM';
+    ArchiveFile? best;
     for (final ArchiveFile file in archive.files) {
       if (!file.isFile) {
         continue;
       }
-      final String base = _fileName(file.name).toUpperCase();
-      if (base == expectedBase || base.endsWith(suffix)) {
-        return file;
+      final String base = _fileName(file.name).toLowerCase();
+      if (base.startsWith('${yymmdd}_') &&
+          _canonicalDayPartCode(base) == partCode &&
+          (best == null || base.compareTo(_fileName(best.name).toLowerCase()) < 0)) {
+        best = file;
       }
     }
-    return null;
+    return best;
   }
 
   Uri _buildDayPartUri({required DateTime date, required String partCode}) {
@@ -1493,23 +1426,6 @@ class ZsolozsmaService {
         'p': partCode,
       },
     );
-  }
-
-  Future<String?> _loadDayPartHtmlFromWeb({
-    required DateTime date,
-    required String partCode,
-  }) async {
-    try {
-      final Uri uri = _buildDayPartUri(date: date, partCode: partCode);
-      final http.Response response = await http.get(uri);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        return null;
-      }
-      final String html = _decodeBytes(response.bodyBytes);
-      return await _resolveFullTextPreference(html: html, baseUri: uri);
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<List<ZsolozsmaDayPart>?> _listDayPartsFromWeb(
@@ -1684,52 +1600,39 @@ class ZsolozsmaService {
   List<ZsolozsmaDayPart> _listDayPartsFromArchiveNames({
     required Archive archive,
     required String yymmdd,
-  }) {
-    final List<ZsolozsmaDayPart> result = <ZsolozsmaDayPart>[];
-    final Set<String> seen = <String>{};
-
-    for (final ArchiveFile file in archive.files) {
-      if (!file.isFile) {
-        continue;
-      }
-      final String baseName = _fileName(file.name);
-      final String? code = _canonicalDayPartCode(baseName);
-      if (code == null || !_isSupportedDayPartCode(code) || !seen.add(code)) {
-        continue;
-      }
-
-      result.add(
-        ZsolozsmaDayPart(
-          title: _titleForPartCode(code: code, fallback: baseName),
-          href: _normalizedDayPartHref(dayPrefix: yymmdd, code: code),
-        ),
-      );
-    }
-
-    result.sort(_compareDayPartOrder);
-    return result;
-  }
+  }) => _listDayPartsFromNames(
+    archive.files.where((file) => file.isFile).map((file) => file.name),
+    yymmdd,
+  );
 
   List<ZsolozsmaDayPart> _listDayPartsFromExtractedNames({
     required Directory rootDir,
     required String yymmdd,
-  }) {
+  }) => _listDayPartsFromNames(
+    rootDir.listSync(recursive: true).whereType<File>().map((file) => file.path),
+    yymmdd,
+  );
+
+  List<ZsolozsmaDayPart> _listDayPartsFromNames(
+    Iterable<String> paths,
+    String yymmdd,
+  ) {
     final Set<String> seen = <String>{};
     final List<ZsolozsmaDayPart> result = <ZsolozsmaDayPart>[];
-
-    for (final FileSystemEntity entity in rootDir.listSync(recursive: true)) {
-      if (entity is! File) {
-        continue;
-      }
-      final String baseName = _fileName(entity.path);
+    final names = paths
+        .map(_fileName)
+        .where((name) => name.startsWith('${yymmdd}_'))
+        .toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    for (final String baseName in names) {
       final String? code = _canonicalDayPartCode(baseName);
-      if (code == null || !_isSupportedDayPartCode(code) || !seen.add(code)) {
+      if (code == null || !seen.add(code)) {
         continue;
       }
       result.add(
         ZsolozsmaDayPart(
           title: _titleForPartCode(code: code, fallback: baseName),
-          href: _normalizedDayPartHref(dayPrefix: yymmdd, code: code),
+          href: baseName,
         ),
       );
     }
@@ -1750,21 +1653,21 @@ class ZsolozsmaService {
   int _dayPartOrderIndex(String href) {
     final String? code = _canonicalDayPartCode(href);
     switch (code) {
-      case '01':
+      case 'mi':
         return 0;
-      case '02':
+      case 'mpc':
         return 1;
-      case '03':
+      case 'mrch':
         return 2;
-      case '09':
+      case 'mpred':
         return 3;
-      case '0c':
+      case 'mna':
         return 4;
-      case '0i':
+      case 'mpo':
         return 5;
-      case '0k':
+      case 'mv':
         return 6;
-      case '0r':
+      case 'mk':
         return 7;
       default:
         return 999;
