@@ -193,6 +193,7 @@ jobs:
         run: flutter pub get
 
       - name: Set up Android Rust targets
+        if: matrix.app == 'Diatar'
         # Cargokit builds from source when rustup is available. The irondash
         # prebuilt library uses 4 KiB ELF alignment on 64-bit Android.
         run: |
@@ -203,7 +204,9 @@ jobs:
         working-directory: ${{ matrix.app }}
         run: |
           # Cargokit appends its own flags to CARGO_ENCODED_RUSTFLAGS.
-          export CARGO_ENCODED_RUSTFLAGS='-Clink-arg=-Wl,-z,max-page-size=16384'
+          if [ "${{ matrix.app }}" = 'Diatar' ]; then
+            export CARGO_ENCODED_RUSTFLAGS='-Clink-arg=-Wl,-z,max-page-size=16384'
+          fi
           max_retries=3
           for i in $(seq 1 $max_retries); do
             if flutter build apk --release; then
@@ -219,6 +222,7 @@ jobs:
           done
 
       - name: Verify 16 KiB Android page size compatibility
+        if: matrix.app == 'Diatar'
         working-directory: ${{ matrix.app }}
         run: |
           zipalign=$(find "${ANDROID_HOME}/build-tools" -type f -name zipalign | sort -V | tail -n 1)
