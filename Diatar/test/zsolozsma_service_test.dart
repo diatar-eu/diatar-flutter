@@ -100,6 +100,23 @@ void main() {
     expect(result.diagnostics, contains('archiveDecode=error'));
   });
 
+  test('accepts a web prayer identified by its new heading class', () async {
+    const html = '<html><div class="tts-heading">Prayer title</div></html>';
+    final client = MockClient((_) async => http.Response(html, 200));
+    addTearDown(client.close);
+
+    final result = await http.runWithClient(
+      () => ZsolozsmaService().loadDayPartHtml(
+        storageDir: storageDir,
+        date: date,
+        part: const ZsolozsmaDayPart(title: 'Prayer', href: '261226_01.htm'),
+      ),
+      () => client,
+    );
+
+    expect(result.html, html);
+  });
+
   XFile zip(Map<String, String> files) {
     final archive = Archive();
     for (final entry in files.entries) {

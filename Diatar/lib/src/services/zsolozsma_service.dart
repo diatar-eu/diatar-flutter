@@ -9,6 +9,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
 import 'download_transaction.dart';
+import 'zsolozsma_decode_breviar.dart';
 
 class ZsolozsmaDayPart {
   const ZsolozsmaDayPart({required this.title, required this.href});
@@ -1674,10 +1675,10 @@ class ZsolozsmaService {
     if (lower.contains('unknown prayer type')) {
       return false;
     }
-    return lower.contains('tts_heading') ||
-        lower.contains('prayer-title') ||
+    return lower.contains('prayer-title') ||
         lower.contains('class="hymn"') ||
-        lower.contains('class="psalm"');
+        lower.contains('class="psalm"') ||
+        ZsolozsmaBreviarDecoder.hasPrayerHeading(html_parser.parse(text));
   }
 
   List<ZsolozsmaDayPart> _listDayPartsFromArchiveNames({

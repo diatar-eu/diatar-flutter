@@ -39,6 +39,7 @@ class ZsolozsmaBreviarDecoder {
     _afterHeading = false;
 
     final dom.Document doc = html_parser.parse(html);
+    final dom.Element? heading = doc.querySelector(_headingSelector);
     final List<dom.Element> elements = doc.querySelectorAll('*');
 
     for (final dom.Element element in elements) {
@@ -48,7 +49,7 @@ class ZsolozsmaBreviarDecoder {
       final String cls = _classOf(element);
 
       if (!_afterHeading) {
-        if (cls == 'tts_heading') {
+        if (identical(element, heading)) {
           _afterHeading = true;
         }
         continue;
@@ -129,7 +130,7 @@ class ZsolozsmaBreviarDecoder {
         continue;
       }
 
-      if (cls == 'tts_section') {
+      if (cls == 'tts_section' || cls == 'tts-section') {
         _psalmState = 0;
         _isKonyorges = false;
         continue;
@@ -163,6 +164,11 @@ class ZsolozsmaBreviarDecoder {
     _consumed.add(element);
     _consumed.addAll(element.querySelectorAll('*'));
   }
+
+  static const String _headingSelector = '.tts_heading, .tts-heading';
+
+  static bool hasPrayerHeading(dom.Document document) =>
+      document.querySelector(_headingSelector) != null;
 
   String _classOf(dom.Element element) {
     return (element.attributes['class'] ?? '').trim();
@@ -267,7 +273,9 @@ class ZsolozsmaBreviarDecoder {
       }
       if (node is dom.Element) {
         final String cls = _classOf(node);
-        if (cls.startsWith('tts_pause') || cls.contains(' red')) {
+        if (cls.startsWith('tts_pause') ||
+            cls.startsWith('tts-pause') ||
+            cls.contains(' red')) {
           return;
         }
         for (final dom.Node child in node.nodes) {
