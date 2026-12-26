@@ -35,6 +35,7 @@
   "zsolozsmaPickDate": "Dátum választása",
   "zsolozsmaSyncButton": "Éves ZIP frissítés",
   "zsolozsmaNoItems": "Erre a napra nincs elérhető napszak lista.",
+  "zsolozsmaLoadFailed": "Nem sikerült elérni vagy letölteni a zsolozsma adatait, és nincs használható helyi másolat. Próbáld újra az éves ZIP frissítése gombbal.",
   "zsolozsmaDiagnosticsLabel": "Diagnosztika",
   "zsolozsmaSelectionHint": "A kiválasztás most még csak listáz és kijelöl. A diasorra bontás a következő lépésben érkezik.",
   "batyuTooltip": "Napi lelki batyu",

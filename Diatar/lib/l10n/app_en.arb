@@ -35,6 +35,7 @@
   "zsolozsmaPickDate": "Pick date",
   "zsolozsmaSyncButton": "Sync yearly ZIPs",
   "zsolozsmaNoItems": "No dayparts are available for this date.",
+  "zsolozsmaLoadFailed": "Could not access or download the Liturgy of the Hours data, and no usable local copy is available. Try again using the yearly ZIP sync button.",
   "zsolozsmaDiagnosticsLabel": "Diagnostics",
   "zsolozsmaSelectionHint": "Selection currently loads and picks an item only. Slide splitting comes in the next step.",
   "batyuTooltip": "Daily readings (in Hungarian)",

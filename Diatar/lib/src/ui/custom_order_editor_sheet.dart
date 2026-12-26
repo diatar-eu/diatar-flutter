@@ -3463,7 +3463,7 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
   late DateTime _selectedDate;
   bool _loading = false;
   bool _syncing = false;
-  String? _error;
+  bool _loadFailed = false;
   List<ZsolozsmaDayPart> _parts = const <ZsolozsmaDayPart>[];
 
   @override
@@ -3478,24 +3478,25 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
     setState(() {
       _loading = true;
       _syncing = syncArchives;
-      _error = null;
+      _loadFailed = false;
     });
     try {
-      final List<ZsolozsmaDayPart> parts = await widget.controller
+      final ZsolozsmaDayPartsLoadResult result = await widget.controller
           .loadZsolozsmaDayParts(_selectedDate, syncArchives: syncArchives);
       if (!mounted) {
         return;
       }
       setState(() {
-        _parts = parts;
+        _parts = result.parts;
+        _loadFailed = result.loadFailed;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) {
         return;
       }
       setState(() {
         _parts = const <ZsolozsmaDayPart>[];
-        _error = '$e';
+        _loadFailed = true;
       });
     } finally {
       if (mounted) {
@@ -3573,8 +3574,8 @@ class _ZsolozsmaDialogState extends State<_ZsolozsmaDialog> {
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_error != null)
-              Text(_error!)
+            else if (_loadFailed)
+              Text(l10n.zsolozsmaLoadFailed)
             else if (_parts.isEmpty)
               Text(l10n.zsolozsmaNoItems)
             else

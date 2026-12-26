@@ -18,10 +18,12 @@ class ZsolozsmaDayPartsLoadResult {
   const ZsolozsmaDayPartsLoadResult({
     required this.parts,
     required this.diagnostics,
+    this.loadFailed = false,
   });
 
   final List<ZsolozsmaDayPart> parts;
   final String diagnostics;
+  final bool loadFailed;
 }
 
 class ZsolozsmaDayPartHtmlResult {
@@ -123,14 +125,17 @@ class ZsolozsmaService {
   Future<ZsolozsmaDayPartsLoadResult> listDayPartsWithDiagnostics({
     required Directory storageDir,
     required DateTime date,
+    String? archiveDownloadError,
   }) async {
     final StringBuffer diag = StringBuffer();
     diag.writeln('date=${_formatIsoDate(date)}');
     diag.writeln('storageDir=${storageDir.path}');
 
-    final List<ZsolozsmaDayPart> webParts = await _listDayPartsFromWeb(date);
-    diag.writeln('webListMatches=${webParts.length}');
-    if (webParts.isNotEmpty) {
+    final List<ZsolozsmaDayPart>? webParts = await _listDayPartsFromWeb(
+      date,
+      diag,
+    );
+    if (webParts != null && webParts.isNotEmpty) {
       return ZsolozsmaDayPartsLoadResult(
         parts: webParts,
         diagnostics: diag.toString().trimRight(),
@@ -143,9 +148,13 @@ class ZsolozsmaService {
     if (!await yearZip.exists()) {
       diag.writeln('yearZip=${yearZip.path}');
       diag.writeln('yearZipExists=false');
+      if (archiveDownloadError != null) {
+        diag.writeln('archiveDownloadError=$archiveDownloadError');
+      }
       return ZsolozsmaDayPartsLoadResult(
         parts: const <ZsolozsmaDayPart>[],
         diagnostics: diag.toString().trimRight(),
+        loadFailed: webParts == null || archiveDownloadError != null,
       );
     }
     diag.writeln('yearZip=${yearZip.path}');
@@ -165,7 +174,11 @@ class ZsolozsmaService {
     bool extractedFallback = false;
 
     try {
-      archive = _decodeArchive(await yearZip.readAsBytes());
+      final Archive decodedArchive = _decodeArchive(await yearZip.readAsBytes());
+      if (!decodedArchive.files.any((file) => file.isFile)) {
+        throw const FormatException('Year archive contains no files');
+      }
+      archive = decodedArchive;
       diag.writeln('archiveDecode=ok');
       diag.writeln('archiveEntries=${archive.files.length}');
     } catch (e) {
@@ -181,6 +194,7 @@ class ZsolozsmaService {
         return ZsolozsmaDayPartsLoadResult(
           parts: const <ZsolozsmaDayPart>[],
           diagnostics: diag.toString().trimRight(),
+          loadFailed: true,
         );
       }
       extractedFallback = true;
@@ -207,8 +221,13 @@ class ZsolozsmaService {
       }
       if (dayFile == null) {
         diag.writeln('archiveDayFile=not_found');
+        final List<ZsolozsmaDayPart> byName = _listDayPartsFromArchiveNames(
+          archive: archive,
+          yymmdd: yymmdd,
+        );
+        diag.writeln('nameFallbackMatches=${byName.length}');
         return ZsolozsmaDayPartsLoadResult(
-          parts: const <ZsolozsmaDayPart>[],
+          parts: byName,
           diagnostics: diag.toString().trimRight(),
         );
       }
@@ -312,6 +331,7 @@ class ZsolozsmaService {
     return ZsolozsmaDayPartsLoadResult(
       parts: const <ZsolozsmaDayPart>[],
       diagnostics: diag.toString().trimRight(),
+      loadFailed: !_looksLikeHtml(html),
     );
   }
 
@@ -1363,18 +1383,31 @@ class ZsolozsmaService {
     }
   }
 
-  Future<List<ZsolozsmaDayPart>> _listDayPartsFromWeb(DateTime date) async {
+  Future<List<ZsolozsmaDayPart>?> _listDayPartsFromWeb(
+    DateTime date,
+    StringBuffer diag,
+  ) async {
     try {
       final Uri uri = _buildDayOverviewUri(date);
       final http.Response response = await http.get(uri);
+      diag.writeln('webListHttpStatus=${response.statusCode}');
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        return const <ZsolozsmaDayPart>[];
+        return null;
       }
       final String html = _decodeBytes(response.bodyBytes);
+      if (response.headers['cf-mitigated'] == 'challenge' ||
+          html.contains('/cdn-cgi/challenge-platform/') ||
+          !_looksLikeHtml(html)) {
+        diag.writeln('webListInvalidResponse=true');
+        return null;
+      }
       final document = html_parser.parse(html);
-      return _extractDayPartsFromDocument(document: document, date: date);
-    } catch (_) {
-      return const <ZsolozsmaDayPart>[];
+      final parts = _extractDayPartsFromDocument(document: document, date: date);
+      diag.writeln('webListMatches=${parts.length}');
+      return parts;
+    } catch (e) {
+      diag.writeln('webListError=$e');
+      return null;
     }
   }
 

@@ -2250,23 +2250,28 @@ class DiatarMainController extends ChangeNotifier {
     return result;
   }
 
-  Future<List<ZsolozsmaDayPart>> loadZsolozsmaDayParts(
+  Future<ZsolozsmaDayPartsLoadResult> loadZsolozsmaDayParts(
     DateTime date, {
     bool syncArchives = false,
   }) async {
     final DateTime day = DateTime(date.year, date.month, date.day);
     final Directory dir = await _resolveZsolozsmaDirectory();
-    if (syncArchives) {
-      await syncZsolozsmaArchives(centerYear: day.year);
-    }
-
     try {
+      final ZsolozsmaSyncResult? syncResult = syncArchives
+          ? await syncZsolozsmaArchives(centerYear: day.year)
+          : null;
       final ZsolozsmaDayPartsLoadResult loadResult = await _zsolozsmaService
-          .listDayPartsWithDiagnostics(storageDir: dir, date: day);
+          .listDayPartsWithDiagnostics(
+            storageDir: dir,
+            date: day,
+            archiveDownloadError: syncResult?.failedByYear[day.year],
+          );
       final List<ZsolozsmaDayPart> parts = loadResult.parts;
       _zsolozsmaLastDiagnostics = loadResult.diagnostics;
       final String dateLabel = _formatDateIso(day);
-      if (parts.isEmpty) {
+      if (loadResult.loadFailed) {
+        _setStatus('zsolozsmaLoadFailed');
+      } else if (parts.isEmpty) {
         _setStatus('statusZsolozsmaDayEmpty', <String, String>{
           'date': dateLabel,
         });
@@ -2277,7 +2282,7 @@ class DiatarMainController extends ChangeNotifier {
         });
       }
       notifyListeners();
-      return parts;
+      return loadResult;
     } catch (e) {
       _zsolozsmaLastDiagnostics =
           'date=${_formatDateIso(day)}\nerror=$e\nstorageDir=${dir.path}';
