@@ -23,6 +23,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../services/mqtt_user_api_service.dart';
 import '../services/export_import_service.dart';
+import '../services/android_zip_import_picker.dart';
 import '../services/desktop_projector_bridge.dart';
 import '../services/miracast_session.dart';
 import 'miracast_controls.dart';
@@ -3106,19 +3107,24 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     void Function(void Function()) setBoth,
   ) async {
     String? tempArchivePath;
+    XFile? androidArchive;
     setBoth(() => _fileTransferRunning = true);
     widget.onFileTransferProgress?.call(0);
     DiatarTransferCancellationToken? cancellationToken;
     ValueNotifier<_DiatarTransferProgress>? progress;
     try {
-      final List<XFile> selectedFiles = await DesktopProjectorBridge.instance
-          .runWithNativeDialog(
-            () => showFileOpenPanel(extensions: const <String>['zip']),
-          );
-      final XFile? selectedFile = selectedFiles.isEmpty
-          ? null
-          : selectedFiles.first;
-      if (selectedFile == null) {
+      final XFile? selectedFile;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        androidArchive = await pickAndroidZipImportFile();
+        selectedFile = androidArchive;
+      } else {
+        final List<XFile> selectedFiles = await DesktopProjectorBridge.instance
+            .runWithNativeDialog(
+              () => showFileOpenPanel(extensions: const <String>['zip']),
+            );
+        selectedFile = selectedFiles.firstOrNull;
+      }
+      if (selectedFile == null || !sectionContext.mounted) {
         return;
       }
       cancellationToken = DiatarTransferCancellationToken();
@@ -3126,9 +3132,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         _DiatarTransferProgress(fileName: selectedFile.name),
       );
       final ValueNotifier<_DiatarTransferProgress> transferProgress = progress;
-      if (!sectionContext.mounted) {
-        return;
-      }
       _showDiatarTransferProgressDialog(
         sectionContext,
         progress: transferProgress,
@@ -3202,6 +3205,13 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         await _showFileTransferError(sectionContext, error);
       }
     } finally {
+      if (androidArchive != null) {
+        try {
+          await deleteAndroidZipImportFile(androidArchive.path);
+        } catch (error) {
+          debugPrint('Could not remove the staged Android backup: $error');
+        }
+      }
       if (tempArchivePath != null) {
         final File tempArchive = FileSystemProvider.instance.file(
           tempArchivePath,
@@ -3210,7 +3220,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
           await tempArchive.delete();
         }
       }
-      if (sectionContext.mounted) {
+      if (progress != null && sectionContext.mounted) {
         _closeDiatarTransferProgressDialog(sectionContext);
       }
       progress?.dispose();

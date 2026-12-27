@@ -739,10 +739,12 @@ class MainActivity : FlutterActivity() {
 			// The one-shot grant from the picker is sufficient for the copy.
 		}
 		Thread {
+			var stagedFile: File? = null
 			try {
-				val displayName = queryDisplayName(uri).ifBlank { "scores.zip" }
+				val displayName = queryDisplayName(uri).ifBlank { "import.zip" }
 				val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
 				val target = File(cacheDir, "dtz_import_${System.nanoTime()}_$safeName")
+				stagedFile = target
 				contentResolver.openInputStream(uri)?.use { input ->
 					target.outputStream().use { output ->
 						input.copyTo(output, bufferSize = 64 * 1024)
@@ -750,6 +752,7 @@ class MainActivity : FlutterActivity() {
 				} ?: throw IOException("Cannot open the selected ZIP file.")
 				runOnUiThread { result.success(target.absolutePath) }
 			} catch (e: Exception) {
+				stagedFile?.delete()
 				runOnUiThread {
 					result.error("zip_copy_failed", e.localizedMessage ?: e.toString(), null)
 				}
