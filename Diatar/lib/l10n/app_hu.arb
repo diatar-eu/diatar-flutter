@@ -1638,6 +1638,35 @@
   "settingsApiKeysStatusMissing": "Nincs beállítva",
   "szentirasApiKeyHelp": "Szerezd be a kulcsot:\nszentiras.eu → Belépés → Profil → API kulcsok",
   "szentirasApiKeySave": "Mentés",
+  "szentirasApiKeyTestButton": "Tesztelés",
+  "szentirasApiKeyTesting": "Ellenőrzés…",
+  "szentirasApiKeyTestSuccess": "Az API kulcs működik.",
+  "szentirasApiKeyTestInvalid": "Az API kulcs nem működik (érvénytelen kulcs).",
+  "szentirasApiKeyTestDisabled": "Az API kulcs nem működik (a kulcs le van tiltva).",
+  "szentirasApiKeyTestEmpty": "Az API kulcs nem működik (nincs megadva kulcs).",
+  "szentirasApiKeyTestFailed": "Az API kulcs tesztelése nem sikerült: {reason}.",
+  "@szentirasApiKeyTestFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "szentirasErrorReasonEmptyKey": "nincs megadva API kulcs",
+  "szentirasErrorReasonInvalidKey": "érvénytelen API kulcs",
+  "szentirasErrorReasonDisabledKey": "az API kulcs le van tiltva",
+  "szentirasErrorReasonRateLimited": "túl sok kérés – próbáld újra később",
+  "szentirasErrorReasonHttpStatus": "HTTP {statusCode}",
+  "@szentirasErrorReasonHttpStatus": {
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
+  "szentirasErrorReasonInvalidResponse": "váratlan válasz a szervertől",
+  "szentirasErrorReasonTimeout": "időtúllépés",
+  "szentirasErrorReasonNetwork": "hálózati hiba",
   "onboardingWelcomeTitle": "Üdvözöl a Diatár!",
   "onboardingWelcomeBody": "Templomi énekkivetítő alkalmazás.\n\nVálassz énekeskönyvet, állíts össze énekrendet, majd küldd ki a kivetítőre.",
   "onboardingPage2Title": "Főképernyő",

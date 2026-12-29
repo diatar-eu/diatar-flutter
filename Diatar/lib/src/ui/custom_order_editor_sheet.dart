@@ -15,6 +15,7 @@ import 'package:path/path.dart' as path;
 
 import '../controllers/diatar_main_controller.dart';
 import '../core/dia/dia_embedded_image_codec.dart';
+import '../core/szentiras/szentiras_error_message.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../models/custom_order_set.dart';
@@ -32,6 +33,7 @@ import '../services/napi_lelki_batyu_service.dart';
 import '../services/szentiras_api_service.dart';
 import 'merge_indicator.dart';
 import 'song_search_sheet.dart';
+import 'szentiras_api_key_editor.dart';
 
 class CustomOrderEditorPanel extends StatefulWidget {
   const CustomOrderEditorPanel({
@@ -3947,7 +3949,7 @@ class _SzentirasDialogState extends State<_SzentirasDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = _formatApiError(e);
           _loadingTranslations = false;
         });
       }
@@ -3995,11 +3997,18 @@ class _SzentirasDialogState extends State<_SzentirasDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = _formatApiError(e);
           _loadingVerses = false;
         });
       }
     }
+  }
+
+  String _formatApiError(Object error) {
+    if (error is SzentirasApiException) {
+      return szentirasApiErrorReason(context.l10n, error);
+    }
+    return error.toString();
   }
 
   Future<void> _saveApiKey() async {
@@ -4024,17 +4033,9 @@ class _SzentirasDialogState extends State<_SzentirasDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              TextField(
+              SzentirasApiKeyEditor(
                 controller: _apiKeyEditingController,
-                decoration: InputDecoration(
-                  labelText: l10n.settingsSzentirasApiKeyLabel,
-                  hintText: l10n.settingsSzentirasApiKeyHint,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.szentirasApiKeyHelp,
-                style: Theme.of(context).textTheme.bodySmall,
+                apiService: _apiService,
               ),
               if (_error != null) ...<Widget>[
                 const SizedBox(height: 8),

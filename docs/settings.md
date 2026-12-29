@@ -101,7 +101,15 @@ amikor a vezérlőablak rejtve van.
 - **MQTT csatorna** — a vetítés átszállítási csatorna
 - **QR-kód** — a DiaVetito webes ứngus gyors megnyitásához
 - **Felhasználói műveletek** — regisztráció, jelszóváltoztatás, fiók törlés
-- **Szentírás API kulcs** — a szentiras.eu API-hoz tartozó kulcs
+
+## API kulcsok
+
+- **Szentírás API kulcs** — a szentiras.eu API-hoz tartozó kulcs. A mező alatti
+  **Tesztelés** gomb a beírt (még el nem mentett) kulccsal lekéri a
+  `/api/forditasok` végpontot, és a mező alatt azonnal kiírja, hogy az API kulcs
+  működik-e, vagy miért nem sikerült a teszt. A teszt nem ment és nem zárja be
+  a beállítást; a kulcsot a megszokott módon kell elmenteni. Ugyanez a tesztgomb
+  a Szentírás beillesztésekor megjelenő kulcsbekérő ablakban is elérhető.
 
 ## Helyi hálózat (TCP/IP)
 

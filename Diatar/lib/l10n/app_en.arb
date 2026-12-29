@@ -1637,6 +1637,35 @@
   "settingsApiKeysStatusMissing": "Not set",
   "szentirasApiKeyHelp": "Get your key:\nszentiras.eu → Login → Profile → API keys",
   "szentirasApiKeySave": "Save",
+  "szentirasApiKeyTestButton": "Test",
+  "szentirasApiKeyTesting": "Checking…",
+  "szentirasApiKeyTestSuccess": "The API key works.",
+  "szentirasApiKeyTestInvalid": "The API key does not work (invalid key).",
+  "szentirasApiKeyTestDisabled": "The API key does not work (the key is disabled).",
+  "szentirasApiKeyTestEmpty": "The API key does not work (no key entered).",
+  "szentirasApiKeyTestFailed": "API key test failed: {reason}.",
+  "@szentirasApiKeyTestFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "szentirasErrorReasonEmptyKey": "no API key entered",
+  "szentirasErrorReasonInvalidKey": "invalid API key",
+  "szentirasErrorReasonDisabledKey": "the API key is disabled",
+  "szentirasErrorReasonRateLimited": "too many requests – try again later",
+  "szentirasErrorReasonHttpStatus": "HTTP {statusCode}",
+  "@szentirasErrorReasonHttpStatus": {
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
+  "szentirasErrorReasonInvalidResponse": "unexpected response from the server",
+  "szentirasErrorReasonTimeout": "request timed out",
+  "szentirasErrorReasonNetwork": "network error",
   "onboardingWelcomeTitle": "Welcome to Diatar!",
   "onboardingWelcomeBody": "A church slide projector app.\n\nChoose a songbook, build a custom order, then send it to the projector.",
   "onboardingPage2Title": "Main Screen",

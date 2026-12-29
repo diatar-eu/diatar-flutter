@@ -22,6 +22,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../services/mqtt_user_api_service.dart';
+import '../services/szentiras_api_service.dart';
 import '../services/export_import_service.dart';
 import '../services/android_zip_import_picker.dart';
 import '../services/desktop_projector_bridge.dart';
@@ -40,6 +41,7 @@ import '../utils/friendly_path.dart';
 import '../utils/ios_platform.dart';
 import 'onboarding_sheet.dart';
 import 'projection_controls.dart';
+import 'szentiras_api_key_editor.dart';
 import 'desktop_hotkey_labels.dart';
 import 'settings_error_dialog.dart';
 
@@ -99,6 +101,7 @@ class DiatarSettingsSheet extends StatefulWidget {
     this.closeAfterInitialSectionClose = false,
     this.onDownloadBooksRequested,
     this.onFileTransferProgress,
+    this.szentirasApiService,
   });
 
   final AppSettings initialSettings;
@@ -122,6 +125,7 @@ class DiatarSettingsSheet extends StatefulWidget {
   final bool closeAfterInitialSectionClose;
   final VoidCallback? onDownloadBooksRequested;
   final ValueChanged<double?>? onFileTransferProgress;
+  final SzentirasApiService? szentirasApiService;
 
   @override
   State<DiatarSettingsSheet> createState() => _DiatarSettingsSheetState();
@@ -1949,20 +1953,11 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         });
       },
       builder: (BuildContext context, void Function(void Function()) setBoth) {
-        final l10n = context.l10n;
         return <Widget>[
-          TextField(
+          SzentirasApiKeyEditor(
             controller: _szentirasApiKey,
-            onChanged: (_) => setBoth(() {}),
-            decoration: InputDecoration(
-              labelText: l10n.settingsSzentirasApiKeyLabel,
-              hintText: l10n.settingsSzentirasApiKeyHint,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.szentirasApiKeyHelp,
-            style: Theme.of(context).textTheme.bodySmall,
+            apiService: widget.szentirasApiService,
+            onChanged: () => setBoth(() {}),
           ),
         ];
       },
