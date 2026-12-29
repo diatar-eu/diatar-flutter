@@ -1120,7 +1120,7 @@
       "blank": {}
     }
   },
-  "importDtxFilesButton": "Import from file",
+  "importDtxFilesButton": "Import (DTX or ZIP)",
   "importDtzFilesButton": "Import scores",
   "importMusicFilesButton": "Import music",
   "importMusicNotImplemented": "Music import is not implemented yet.",
@@ -1251,7 +1251,11 @@
       }
     }
   },
-  "importDtxFilesError": "Error importing .dtx file(s)",
+  "importDtxFilesError": "Error importing songbooks",
+  "importDtxUnsupportedFile": "Choose a DTX or ZIP file.",
+  "importDtxInvalidZip": "The ZIP file or the DTX file inside it could not be read.",
+  "importDtxNoDtxInZip": "The ZIP file contains no DTX files.",
+  "importDtxDuplicateZipEntry": "The ZIP already contains a DTX file with this name.",
   "importDtxFilesErrorDetailed": "Error importing .dtx file(s): {reason}",
   "@importDtxFilesErrorDetailed": {
     "placeholders": {

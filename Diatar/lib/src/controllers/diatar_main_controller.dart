@@ -107,29 +107,6 @@ class CustomOrderCandidate {
   String get label => '$bookTitle: $songTitle';
 }
 
-class DtxImportResult {
-  const DtxImportResult({required this.importedCount, required this.failures});
-
-  final int importedCount;
-  final List<String> failures;
-
-  int get failedCount => failures.length;
-
-  bool get hasFailures => failures.isNotEmpty;
-
-  String shortFailureSummary({int maxItems = 3}) {
-    final List<String> items = failures.take(maxItems).toList();
-    if (items.isEmpty) {
-      return '';
-    }
-    if (failures.length > maxItems) {
-      final int rest = failures.length - maxItems;
-      return '${items.join('; ')} (+$rest more)';
-    }
-    return items.join('; ');
-  }
-}
-
 class DtxManageItem {
   const DtxManageItem({required this.item, required this.excluded});
 
@@ -2214,9 +2191,8 @@ class DiatarMainController extends ChangeNotifier {
   // User DTX import
   // ---------------------------------------------------------------------------
 
-  /// Copies the given [files] (picked via file picker) into the internal DTX
-  /// directory, then reloads books.
-  Future<DtxImportResult> importDtxFiles(List<XFile> files) async {
+  /// Imports DTX files and DTX entries from ZIPs, then reloads books.
+  Future<DtxLibraryImportResult> importDtxFiles(List<XFile> files) async {
     final DtxLibraryImportResult result = await _dtxLibraryService.importFiles(
       files,
     );
@@ -2225,10 +2201,7 @@ class DiatarMainController extends ChangeNotifier {
       await _orderStore.saveDisabled(_disabledSongbooks);
       await reloadBooks();
     }
-    return DtxImportResult(
-      importedCount: result.importedCount,
-      failures: result.failures,
-    );
+    return result;
   }
 
   Future<int> importZsolozsmaArchive(XFile source) async {

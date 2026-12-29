@@ -189,10 +189,13 @@ ezért a javításhoz nem szükséges újra letölteni őket.
 
 ## Felhasználói import
 
-- **DTX importálás fájlból** — saját `dtx` fájlok importálása
+- A **Kötetek** fülön az **Importálás (DTX vagy ZIP)** gombbal választhatsz
+  önálló `.dtx` fájlt vagy ZIP-csomagot. A ZIP-ből az almappákban lévő `.dtx`
+  fájlok is bekerülnek az énektárba; a többi fájlt a program kihagyja. Ha
+  több almappában is ugyanaz a fájlnév szerepel, a program jelzi az ütközést.
 - **DTZ importálás** — saját `dtz` fájl és médiumok importálása
-- A fájlok automatikusan ellenőrzésre kerülnek (párosított médiafájlok, helyes dia-azonosítók)
-- Importáláskor is a ZIP-ben található útvonalak számítanak. Ha egy hivatkozás
+  A program ellenőrzi a médiafájlok párosítását és a dia-azonosítókat.
+  A DTZ-importáláskor a ZIP-ben található útvonalak számítanak. Ha egy hivatkozás
   több különböző fájlra illene, a program hibát jelez ahelyett, hogy találomra választana.
 
 ## Biztonsági mentés

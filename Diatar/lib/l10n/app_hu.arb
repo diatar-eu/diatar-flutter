@@ -1120,7 +1120,7 @@
       "blank": {}
     }
   },
-  "importDtxFilesButton": "Importálás fájlból",
+  "importDtxFilesButton": "Importálás (DTX vagy ZIP)",
   "importDtzFilesButton": "Kotta importálás",
   "importMusicFilesButton": "Zene importálás",
   "importMusicNotImplemented": "A zeneimport még nincs implementálva.",
@@ -1251,7 +1251,11 @@
       }
     }
   },
-  "importDtxFilesError": "Hiba a .dtx importálás során",
+  "importDtxFilesError": "Hiba az énektárak importálásakor",
+  "importDtxUnsupportedFile": "DTX- vagy ZIP-fájl választható.",
+  "importDtxInvalidZip": "A ZIP-fájl vagy a benne lévő DTX-fájl nem olvasható.",
+  "importDtxNoDtxInZip": "A ZIP-fájl nem tartalmaz DTX-fájlt.",
+  "importDtxDuplicateZipEntry": "A ZIP-ben már szerepel ilyen nevű DTX-fájl.",
   "importDtxFilesErrorDetailed": "Hiba a .dtx importálás során: {reason}",
   "@importDtxFilesErrorDetailed": {
     "placeholders": {

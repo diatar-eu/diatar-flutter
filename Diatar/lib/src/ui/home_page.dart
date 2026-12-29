@@ -14,6 +14,7 @@ import '../l10n/dtz_download_progress.dart';
 import '../models/custom_order_set.dart';
 import '../services/download_transaction.dart';
 import '../services/dtx_download_service.dart';
+import '../services/dtx_library_service.dart';
 import '../services/dtz_download_service.dart';
 import '../services/dtz_user_import_service.dart';
 import '../services/streaming_zip_service.dart';
@@ -3457,64 +3458,63 @@ class _DownloadSongbooksDialogState extends State<_DownloadSongbooksDialog>
   }
 
   Future<void> _importDtxFiles(BuildContext context) async {
-    final List<XFile> files = await DesktopProjectorBridge.instance
-        .runWithNativeDialog(
-          () => showFileOpenPanel(extensions: const <String>['dtx']),
-        );
-    if (files.isEmpty || !context.mounted) {
-      return;
-    }
+    final AppLocalizations l10n = context.l10n;
     try {
-      final DtxImportResult result = await widget.controller.importDtxFiles(
-        files,
-      );
+      // Android's MIME filter would accept ZIP but hide unregistered DTX files.
+      final List<XFile> files = await DesktopProjectorBridge.instance
+          .runWithNativeDialog(
+            () => showFileOpenPanel(
+              extensions:
+                  !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                  ? const <String>[]
+                  : const <String>['dtx', 'zip'],
+            ),
+          );
+      if (files.isEmpty || !context.mounted) return;
+      final DtxLibraryImportResult result = await widget.controller
+          .importDtxFiles(files);
       if (!context.mounted) return;
-      final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-      if (result.importedCount > 0 && !result.hasFailures) {
-        messenger.showSnackBar(
+      if (result.importedCount > 0) _reload();
+      if (result.failures.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              context.l10n.importDtxFilesSuccess(result.importedCount),
-            ),
+            content: Text(l10n.importDtxFilesSuccess(result.importedCount)),
           ),
         );
-        _reload();
         return;
       }
 
-      if (result.importedCount > 0 && result.hasFailures) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.importDtxFilesPartial(
+      final String reason = result.failures
+          .map((DtxImportFailure failure) {
+            final String detail = switch (failure.kind) {
+              DtxImportFailureKind.file => '${failure.cause}',
+              DtxImportFailureKind.unsupportedFile =>
+                l10n.importDtxUnsupportedFile,
+              DtxImportFailureKind.invalidZip => l10n.importDtxInvalidZip,
+              DtxImportFailureKind.noDtxInZip => l10n.importDtxNoDtxInZip,
+              DtxImportFailureKind.duplicateZipEntry =>
+                l10n.importDtxDuplicateZipEntry,
+            };
+            return '${failure.name}: $detail';
+          })
+          .join('\n');
+      await showDownloadErrorDialog(
+        context,
+        result.importedCount == 0
+            ? reason
+            : l10n.importDtxFilesPartial(
                 result.importedCount,
-                result.failedCount,
-                result.shortFailureSummary(),
+                result.failures.length,
+                reason,
               ),
-            ),
-          ),
-        );
-        _reload();
-        return;
-      }
-
-      final String reason = result.shortFailureSummary();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.importDtxFilesErrorDetailed(reason)),
-        ),
+        title: l10n.importDtxFilesError,
       );
     } catch (e) {
       if (!context.mounted) return;
-      final String details = e.toString().trim();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            details.isEmpty
-                ? context.l10n.importDtxFilesError
-                : context.l10n.importDtxFilesErrorDetailed(details),
-          ),
-        ),
+      await showDownloadErrorDialog(
+        context,
+        '$e',
+        title: l10n.importDtxFilesError,
       );
     }
   }

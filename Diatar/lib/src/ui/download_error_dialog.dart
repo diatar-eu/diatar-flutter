@@ -6,6 +6,7 @@ Future<bool> showDownloadErrorDialog(
   BuildContext context,
   String message, {
   bool canExclude = false,
+  String? title,
 }) async {
   return await showDialog<bool>(
         context: context,
@@ -15,7 +16,7 @@ Future<bool> showDownloadErrorDialog(
           return PopScope(
             canPop: false,
             child: AlertDialog(
-              title: Text(l10n.downloadErrorTitle),
+              title: Text(title ?? l10n.downloadErrorTitle),
               content: SingleChildScrollView(child: Text(message)),
               actions: [
                 if (canExclude)

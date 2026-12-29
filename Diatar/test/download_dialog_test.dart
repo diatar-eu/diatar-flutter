@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:diatar_app/l10n/generated/app_localizations.dart';
 import 'package:diatar_app/src/controllers/diatar_main_controller.dart';
 import 'package:diatar_app/src/services/dtx_download_service.dart';
+import 'package:diatar_app/src/services/dtx_library_service.dart';
 import 'package:diatar_app/src/services/dtz_download_service.dart';
 import 'package:diatar_app/src/ui/home_page.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +23,7 @@ class _Controller extends DiatarMainController {
   Completer<List<DtzManageItem>>? pendingMusic;
   Object? downloadError;
   Set<String> excludedAfterError = {};
+  List<XFile> importedFiles = [];
 
   @override
   bool get shouldAutoOpenDownloadDialog => openDownload;
@@ -50,6 +54,18 @@ class _Controller extends DiatarMainController {
       excluded: false,
     ),
   ];
+
+  @override
+  Future<DtxLibraryImportResult> importDtxFiles(List<XFile> files) async {
+    importedFiles = files;
+    return const DtxLibraryImportResult(
+      importedCount: 0,
+      importedFileNames: {},
+      failures: [
+        DtxImportFailure('books.zip', DtxImportFailureKind.noDtxInZip),
+      ],
+    );
+  }
 
   List<DtzManageItem> mediaItems(String title) => [
     DtzManageItem(
@@ -172,6 +188,40 @@ void main() {
     await tester.tap(find.text(l10n.downloadExcludeUninstalled));
     await tester.pumpAndSettle();
     expect(controller.excludedAfterError, {'book.dtx'});
+  });
+
+  testWidgets('songbook import offers ZIP and reports an empty archive', (
+    tester,
+  ) async {
+    const channel = MethodChannel('diatar/macos_file_panels');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    MethodCall? pickerCall;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      pickerCall = call;
+      return ['books.zip'];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      final controller = _Controller();
+      final l10n = await open(tester, controller);
+      await tester.tap(find.text(l10n.importDtxFilesButton));
+      await tester.pumpAndSettle();
+
+      expect(pickerCall?.method, 'openPanel');
+      expect(pickerCall?.arguments['extensions'], ['dtx', 'zip']);
+      expect(controller.importedFiles.single.name, 'books.zip');
+      expect(
+        find.text('books.zip: ${l10n.importDtxNoDtxInZip}'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l10n.ok));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.importDtxFilesButton), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   Finder rowCheckbox(String title, int column) {
