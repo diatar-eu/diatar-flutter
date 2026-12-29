@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:diatar_common/services/diagnostic_file_name.dart';
+import 'package:diatar_common/services/diagnostic_file_native.dart';
 import 'package:diatar_common/services/diagnostic_log.dart';
 import 'package:diatar_common/services/diagnostic_log_store.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +18,45 @@ const DiagnosticMetadata _metadata = DiagnosticMetadata(
 );
 
 void main() {
+  test('a plain-text copy survives exit, refreshes, and is cleared', () async {
+    final Directory directory = await Directory.systemTemp.createTemp(
+      'diatar-diagnostic-test-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final File file = File(
+      '${directory.path}${Platform.pathSeparator}$diagnosticFileName',
+    );
+    final _MemoryStore store = _MemoryStore();
+    DiagnosticLog open() => DiagnosticLog(
+      store: store,
+      metadataLoader: () async => _metadata,
+      updateFile: (appDirectory, text) {
+        expect(appDirectory, 'DiaVetito');
+        return writeDiagnosticSnapshot(directory, text);
+      },
+    );
+    final DiagnosticLog first = open();
+    await first.initialize(DiagnosticApp.receiver);
+    expect(await file.exists(), isFalse);
+    expect(await first.setEnabled(true), isTrue);
+    first.record(DiagnosticEvent.mqttDisconnected);
+    expect(await first.flush(), isTrue);
+    await first.setEnabled(false);
+    final String snapshot = first.exportText();
+    first.dispose();
+
+    expect(await file.readAsString(), snapshot);
+    expect(snapshot, contains('"event":"mqttDisconnected"'));
+    await file.delete();
+    final DiagnosticLog reopened = open();
+    await reopened.initialize(DiagnosticApp.receiver);
+    expect(await file.readAsString(), snapshot);
+    expect(await reopened.clear(), isTrue);
+    expect(await file.exists(), isFalse);
+    expect(await directory.list().toList(), isEmpty);
+    reopened.dispose();
+  });
+
   test('logging is opt-in and does not change unrelated preferences', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'Username': 'private-user',
@@ -64,7 +106,7 @@ void main() {
     second.dispose();
   });
 
-  test('disabling stops new records but preserves logs for sharing', () async {
+  test('disabling stops new records but preserves logs for export', () async {
     final _MemoryStore store = _MemoryStore();
     final DiagnosticLog log = _log(store);
     await log.initialize(DiagnosticApp.sender);

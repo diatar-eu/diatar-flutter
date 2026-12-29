@@ -1,37 +1,37 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
+import '../services/diagnostic_export.dart';
 import '../services/diagnostic_log.dart';
 
 class DiagnosticLabels {
   const DiagnosticLabels({
     required this.title,
     required this.hint,
-    required this.share,
     required this.save,
+    required this.saved,
     required this.clear,
     required this.cleared,
     required this.error,
     required this.retry,
     required this.empty,
-    required this.shareUnavailable,
+    required this.saveUnavailable,
+    required this.ok,
   });
 
   final String title;
   final String hint;
-  final String share;
   final String save;
+  final String saved;
   final String clear;
   final String cleared;
   final String error;
   final String retry;
   final String empty;
-  final String shareUnavailable;
+  final String saveUnavailable;
+  final String ok;
 }
 
 class DiagnosticControls extends StatefulWidget {
@@ -40,15 +40,15 @@ class DiagnosticControls extends StatefulWidget {
     required this.app,
     required this.labels,
     this.log,
-    this.sharingAvailable = true,
+    this.savingAvailable = true,
     this.exportLog,
   });
 
   final DiagnosticApp app;
   final DiagnosticLabels labels;
   final DiagnosticLog? log;
-  final bool sharingAvailable;
-  final Future<void> Function(String text, Rect origin)? exportLog;
+  final bool savingAvailable;
+  final Future<bool> Function(String text)? exportLog;
 
   @override
   State<DiagnosticControls> createState() => _DiagnosticControlsState();
@@ -56,72 +56,69 @@ class DiagnosticControls extends StatefulWidget {
 
 class _DiagnosticControlsState extends State<DiagnosticControls> {
   bool _busy = false;
-  bool _actionFailed = false;
+  Future<bool> Function()? _retryAction;
   bool _cleared = false;
+  bool _saved = false;
 
   DiagnosticLog get _log => widget.log ?? DiagnosticLog.instance;
-  bool get _saveToFile =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
 
   Future<void> _run(Future<bool> Function() action) async {
     setState(() {
       _busy = true;
-      _actionFailed = false;
+      _retryAction = null;
       _cleared = false;
+      _saved = false;
     });
     bool success;
     try {
       success = await action();
     } catch (error) {
       // Do not display or persist raw platform errors: they can contain paths.
-      debugPrint('Diagnostic log export failed.');
+      debugPrint('Diagnostic action failed.');
       success = false;
     }
     if (mounted) {
+      if (!success) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              content: Text(widget.labels.error),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(widget.labels.ok),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _actionFailed = !success;
+        if (!success) _retryAction = action;
       });
     }
   }
 
-  Future<bool> _share(BuildContext buttonContext) async {
-    final RenderObject? renderObject = buttonContext.findRenderObject();
-    if (renderObject is! RenderBox || !renderObject.hasSize) {
-      throw StateError('Diagnostic sharing anchor unavailable');
-    }
-    final Rect origin =
-        renderObject.localToGlobal(Offset.zero) & renderObject.size;
-    final String text = _log.exportText();
-    unawaited(_log.flush());
-    if (widget.exportLog case final exportLog?) {
-      await exportLog(text, origin);
-      return true;
-    }
-    const String name = 'diatar-diagnostics.txt';
-    final XFile file = XFile.fromData(
-      utf8.encode(text),
-      mimeType: 'text/plain',
-      name: name,
-    );
-    if (_saveToFile) {
-      final FileSaveLocation? location = await getSaveLocation(
-        suggestedName: name,
-        acceptedTypeGroups: const <XTypeGroup>[
-          XTypeGroup(extensions: <String>['txt']),
-        ],
-      );
-      if (location != null) {
-        await file.saveTo(location.path);
-      }
+  Future<bool> _save() async {
+    final bool saved;
+    if (widget.exportLog == null &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      // The automatically maintained copy is already visible in Files.
+      if (!await _log.flush(refreshFile: true)) return false;
+      saved = true;
     } else {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[file],
-          fileNameOverrides: const <String>[name],
-          sharePositionOrigin: origin,
-        ),
-      );
+      final String text = _log.exportText();
+      unawaited(_log.flush());
+      saved = await (widget.exportLog ?? saveDiagnosticExport)(text);
+    }
+    if (saved && mounted) {
+      setState(() => _saved = true);
     }
     return true;
   }
@@ -147,15 +144,12 @@ class _DiagnosticControlsState extends State<DiagnosticControls> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              Builder(
-                builder: (buttonContext) => OutlinedButton.icon(
-                  onPressed:
-                      _busy || !_log.hasEntries || !widget.sharingAvailable
-                      ? null
-                      : () => _run(() => _share(buttonContext)),
-                  icon: Icon(_saveToFile ? Icons.save_alt : Icons.share),
-                  label: Text(_saveToFile ? labels.save : labels.share),
-                ),
+              OutlinedButton.icon(
+                onPressed: _busy || !_log.hasEntries || !widget.savingAvailable
+                    ? null
+                    : () => _run(_save),
+                icon: const Icon(Icons.save_alt),
+                label: Text(labels.save),
               ),
               TextButton.icon(
                 onPressed: _busy || (!_log.hasEntries && !_log.failed)
@@ -170,31 +164,33 @@ class _DiagnosticControlsState extends State<DiagnosticControls> {
                 icon: const Icon(Icons.delete_outline),
                 label: Text(labels.clear),
               ),
-              if (_log.failed || _actionFailed)
+              if (_log.failed || _retryAction != null)
                 TextButton(
                   onPressed: _busy
                       ? null
-                      : () => _run(
-                          () => _log.initialized
-                              ? _log.setEnabled(_log.enabled)
-                              : _log.initialize(widget.app),
-                        ),
+                      : () => _run(_retryAction ?? _retryStorage),
                   child: Text(labels.retry),
                 ),
             ],
           ),
-          if (!widget.sharingAvailable) Text(labels.shareUnavailable),
-          if (_log.failed || _actionFailed)
+          if (!widget.savingAvailable) Text(labels.saveUnavailable),
+          if (_log.failed && _retryAction == null)
             Text(
               labels.error,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             )
           else if (_cleared)
             Text(labels.cleared)
+          else if (_saved)
+            Text(labels.saved)
           else if (!_log.hasEntries)
             Text(labels.empty),
         ],
       ),
     );
   }
+
+  Future<bool> _retryStorage() => _log.initialized
+      ? _log.flush(refreshFile: true)
+      : _log.initialize(widget.app);
 }

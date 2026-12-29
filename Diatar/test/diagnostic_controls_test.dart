@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:diatar_app/l10n/generated/app_localizations.dart';
 import 'package:diatar_common/services/diagnostic_log.dart';
 import 'package:diatar_common/ui/diagnostic_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,7 +35,7 @@ void main() {
 
   Future<void> showControls(
     WidgetTester tester, {
-    Future<void> Function(String, Rect)? exportLog,
+    Future<bool> Function(String)? exportLog,
   }) => tester.pumpWidget(
     MaterialApp(
       locale: const Locale('en'),
@@ -49,14 +52,15 @@ void main() {
               labels: DiagnosticLabels(
                 title: l10n.diagnosticsTitle,
                 hint: l10n.diagnosticsHint,
-                share: l10n.diagnosticsShare,
                 save: l10n.diagnosticsSave,
+                saved: l10n.diagnosticsSaved,
                 clear: l10n.diagnosticsClear,
                 cleared: l10n.diagnosticsCleared,
                 error: l10n.diagnosticsError,
                 retry: l10n.diagnosticsRetry,
                 empty: l10n.diagnosticsEmpty,
-                shareUnavailable: l10n.diagnosticsShareUnavailable,
+                saveUnavailable: l10n.diagnosticsSaveUnavailable,
+                ok: l10n.ok,
               ),
             );
           },
@@ -84,46 +88,91 @@ void main() {
     expect(prefs.getKeys(), <String>{'diagnostics.enabled'});
   });
 
-  testWidgets(
-    'iPad export receives the current log and a valid popover anchor',
-    (tester) async {
-      await initializeLog();
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      await log.setEnabled(true);
-      log.record(DiagnosticEvent.mqttDisconnected);
-      String? exported;
-      Rect? anchor;
-      await showControls(
-        tester,
-        exportLog: (text, origin) async {
-          exported = text;
-          anchor = origin;
-        },
-      );
-      await tester.tap(find.text('Share log'));
-      await tester.pumpAndSettle();
-      debugDefaultTargetPlatformOverride = null;
+  testWidgets('Windows offers Save log and exports the current log', (
+    tester,
+  ) async {
+    await initializeLog();
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await log.setEnabled(true);
+    log.record(DiagnosticEvent.mqttDisconnected);
+    String? exported;
+    await showControls(
+      tester,
+      exportLog: (text) async {
+        exported = text;
+        return true;
+      },
+    );
+    expect(find.byIcon(Icons.share), findsNothing);
+    await tester.tap(find.text('Save log'));
+    await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride = null;
 
-      expect(exported, contains('"event":"mqttDisconnected"'));
-      expect(anchor, isNotNull);
-      expect(anchor!.width, greaterThan(0));
-      expect(anchor!.height, greaterThan(0));
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(exported, contains('"event":"mqttDisconnected"'));
+    expect(find.textContaining('Saving started.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets('export errors are localized without revealing raw details', (
+  testWidgets('cancelling Save log does not show success or an error', (
     tester,
   ) async {
     await initializeLog();
     await log.setEnabled(true);
+    await showControls(tester, exportLog: (_) async => false);
+    await tester.tap(find.text('Save log'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Saving started.'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('Android sends the text file to the native save dialog', (
+    tester,
+  ) async {
+    await initializeLog();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await log.setEnabled(true);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('diatar/diagnostics');
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await showControls(tester);
+    await tester.tap(find.text('Save log'));
+    await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride = null;
+
+    expect(calls.single.method, 'save');
+    expect(calls.single.arguments['name'], 'diatar-diagnostics.txt');
+    expect(
+      utf8.decode(calls.single.arguments['bytes'] as Uint8List),
+      log.exportText(),
+    );
+  });
+
+  testWidgets('export errors require acknowledgement and can be retried', (
+    tester,
+  ) async {
+    await initializeLog();
+    await log.setEnabled(true);
+    var attempts = 0;
     await showControls(
       tester,
-      exportLog: (_, __) async {
-        throw StateError('private-user private-password private-path');
+      exportLog: (_) async {
+        if (attempts++ == 0) {
+          throw StateError('private-user private-password private-path');
+        }
+        return true;
       },
     );
-    await tester.tap(find.text('Share log'));
+    await tester.tap(find.text('Save log'));
     await tester.pumpAndSettle();
 
     expect(
@@ -131,6 +180,21 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('private-user'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.textContaining('Saving started.'), findsOneWidget);
     expect(find.textContaining('private-password'), findsNothing);
     expect(tester.takeException(), isNull);
   });

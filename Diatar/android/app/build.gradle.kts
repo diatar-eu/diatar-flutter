@@ -18,6 +18,7 @@ android {
     namespace = "diatar.eu"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    sourceSets.getByName("main").java.srcDir("../../../packages/diatar_common/android/src/main/kotlin")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -7,6 +7,8 @@ import 'src/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await DiagnosticLog.instance.initialize(DiagnosticApp.receiver);
+  DiagnosticLog.instance.observeAppLifecycle();
   // The wakelock is not critical: some Linux/WSL sessions provide no
   // org.freedesktop.ScreenSaver D-Bus service, and the thrown exception would
   // abort main() before runApp() ever runs, leaving a black window.
@@ -17,7 +19,5 @@ Future<void> main() async {
     debugPrintStack(stackTrace: stackTrace);
   }
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  await DiagnosticLog.instance.initialize(DiagnosticApp.receiver);
-  DiagnosticLog.instance.observeAppLifecycle();
   runApp(const DiaVetitoApp());
 }

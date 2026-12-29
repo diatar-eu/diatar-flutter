@@ -488,7 +488,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     );
     final bool showGeneral = _matches(
       query,
-      'altalanos tema nyelv language gorgetheto akkord kotta hatterkep szokiemeles ${l10n.diagnosticsTitle} ${l10n.diagnosticsShare}',
+      'altalanos tema nyelv language gorgetheto akkord kotta hatterkep szokiemeles ${l10n.diagnosticsTitle} ${l10n.diagnosticsSave}',
     );
     final bool showControlButtons = _matches(
       query,
@@ -2063,14 +2063,15 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             labels: DiagnosticLabels(
               title: l10n.diagnosticsTitle,
               hint: l10n.diagnosticsHint,
-              share: l10n.diagnosticsShare,
               save: l10n.diagnosticsSave,
+              saved: l10n.diagnosticsSaved,
               clear: l10n.diagnosticsClear,
               cleared: l10n.diagnosticsCleared,
               error: l10n.diagnosticsError,
               retry: l10n.diagnosticsRetry,
               empty: l10n.diagnosticsEmpty,
-              shareUnavailable: l10n.diagnosticsShareUnavailable,
+              saveUnavailable: l10n.diagnosticsSaveUnavailable,
+              ok: l10n.ok,
             ),
           ),
           const Divider(),

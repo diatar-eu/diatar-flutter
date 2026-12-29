@@ -9,6 +9,11 @@ javítható és a mentés újra megpróbálható. Ütköző gyorsbillentyűknél
 ablak felsorolja az összes érintett billentyűkombinációt és a hozzájuk
 rendelt műveletek, énekek vagy diasorok nevét.
 
+Az **Általános** beállítások között kapcsolhatod be a diagnosztikai naplózást.
+A mentés lépéseit és a fájl pontos helyét lásd a
+[Diagnosztikai napló mentése](projection.md#diagnosztikai-naplo-mentese-hiba-eseten)
+szakaszban.
+
 ## Automatikus indítás
 
 - **macOS 13 vagy újabb:** mindkét alkalmazásban a **Beállítások → Általános →

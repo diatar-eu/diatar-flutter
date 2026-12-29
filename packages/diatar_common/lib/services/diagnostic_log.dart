@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'diagnostic_file.dart';
 import 'diagnostic_log_store.dart';
 import 'diagnostic_platform.dart';
 
@@ -55,16 +56,21 @@ class DiagnosticLog extends ChangeNotifier {
   DiagnosticLog({
     DiagnosticLogStore? store,
     Future<DiagnosticMetadata> Function()? metadataLoader,
+    Future<void> Function(String appDirectory, String? text)? updateFile,
   }) : _store = store ?? PreferencesDiagnosticLogStore(),
-       _metadataLoader = metadataLoader ?? _loadMetadata;
+       _metadataLoader = metadataLoader ?? _loadMetadata,
+       _updateFile = updateFile;
 
-  static final DiagnosticLog instance = DiagnosticLog();
+  static final DiagnosticLog instance = DiagnosticLog(
+    updateFile: updateDiagnosticFile,
+  );
   // Reserve space for the export header as well as the bounded log segments.
   static const int segmentBytes = 31 * 1024;
   static const int maxBytes = 1024 * 1024;
 
   final DiagnosticLogStore _store;
   final Future<DiagnosticMetadata> Function() _metadataLoader;
+  final Future<void> Function(String appDirectory, String? text)? _updateFile;
   final Stopwatch _uptime = Stopwatch()..start();
   final List<_LogSegment> _segments = <_LogSegment>[];
   final Map<int, String> _dirty = <int, String>{};
@@ -129,6 +135,9 @@ class DiagnosticLog extends ChangeNotifier {
         record(DiagnosticEvent.sessionStarted);
       }
       _notify();
+      if (_updateFile != null && hasEntries) {
+        await flush(refreshFile: true);
+      }
       return true;
     } catch (error) {
       _reportFailure();
@@ -211,19 +220,23 @@ class DiagnosticLog extends ChangeNotifier {
       '${jsonEncode(<String, Object>{'format': 1, ..._environment()})}\n'
       '${_segments.map((segment) => segment.text).join()}';
 
-  Future<bool> flush() async {
+  Future<bool> flush({bool refreshFile = false}) async {
     _flushTimer?.cancel();
     _flushTimer = null;
     final Map<int, String> writes = Map<int, String>.of(_dirty);
     _dirty.clear();
-    if (writes.isEmpty) {
+    if (writes.isEmpty && !refreshFile) {
       await _pending;
       return !_failed;
     }
+    final String? snapshot = hasEntries && _updateFile != null
+        ? exportText()
+        : null;
     final bool success = await _persist(() async {
       for (final MapEntry<int, String> entry in writes.entries) {
         await _store.writeSegment(entry.key, entry.value);
       }
+      await _writeFile(snapshot);
     });
     if (!success) {
       for (final _LogSegment segment in _segments) {
@@ -240,12 +253,25 @@ class DiagnosticLog extends ChangeNotifier {
     _segments.clear();
     _nextSequence = 0;
     _notify();
-    final bool success = await _persist(_store.clear);
+    final bool success = await _persist(() async {
+      await _store.clear();
+      await _writeFile(null);
+    });
     final DiagnosticApp? app = _app;
     if (success && !_initialized && app != null) {
       return initialize(app);
     }
     return success;
+  }
+
+  Future<void> _writeFile(String? snapshot) async {
+    final DiagnosticApp? app = _app;
+    if (app != null) {
+      await _updateFile?.call(
+        app == DiagnosticApp.sender ? 'Diatar' : 'DiaVetito',
+        snapshot,
+      );
+    }
   }
 
   Future<bool> _persist(Future<void> Function() write) {

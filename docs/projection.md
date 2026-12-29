@@ -62,7 +62,7 @@ alkalmazásból vagy feloldani az iPad irányított hozzáférését. Alvó vagy
 operációs rendszer által felfüggesztett alkalmazásban az időzítők nem futnak;
 a helyreállítás az alkalmazás visszatérésekor folytatódik.
 
-### Diagnosztikai napló küldése hiba esetén
+### Diagnosztikai napló mentése hiba esetén
 
 A **Beállítások → Általános → Diagnosztikai naplózás** kapcsolóval a
 Diatárban és a DiaVetítőben is bekapcsolhatod a kapcsolati események rögzítését.
@@ -73,13 +73,37 @@ A kapcsoló azonnal érvényes, a beállítások ablakának külön mentése né
    ha lehet, a küldő és a fogadó oldalon is.
 2. Hagyd bekapcsolva a hiba megismétlődéséig. Jegyezd fel, mikor történt,
    és mi látszott a képernyőn.
-3. Válaszd ugyanitt a **Napló megosztása** gombot, és küldd el a létrejött
-   `diatar-diagnostics.txt` fájlt a hibaleírással együtt. iPaden a rendszer
-   megosztási ablaka nyílik meg. Linuxon a **Napló mentése** gombbal
-   menthetsz fájlt; böngészőben megosztás vagy letöltés érhető el.
+3. Válaszd ugyanitt a **Napló mentése** gombot. Windows, Linux, macOS és
+   Android alatt válaszd ki, hová kerüljön a `diatar-diagnostics.txt` fájl.
+   iPhone-on és iPaden a fájl a **Fájlok** alkalmazásban jelenik meg (lásd
+   lent), weben a böngésző letölti. A fájlt utána csatolhatod a hibaleíráshoz.
 4. A vizsgálat után kikapcsolhatod a naplózást. A korábbi feljegyzések
-   megmaradnak a megosztáshoz; a **Napló törlése** gombbal törölheted őket.
-   A törlés önmagában nem kapcsolja ki a további naplózást.
+   megmaradnak; a **Napló törlése** a belső naplót és az automatikus példányt
+   törli, a kézzel más helyre mentett példányokat nem. A törlés önmagában nem
+   kapcsolja ki a további naplózást.
+
+#### Hol van a napló, ha a program nem indul?
+
+Az asztali alkalmazások, valamint az iPhone-os és iPades alkalmazások a
+rögzített eseményeket automatikusan kiírják a `diatar-diagnostics.txt` fájlba.
+Az utoljára kiírt példány akkor is elérhető, ha az alkalmazást nem tudod elindítani.
+Ehhez a naplózásnak már a hiba előtt be kellett lennie kapcsolva.
+
+| Rendszer | Diatár | DiaVetítő |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\Diatar\Logs\diatar-diagnostics.txt` | `%LOCALAPPDATA%\DiaVetito\Logs\diatar-diagnostics.txt` |
+| Linux | `~/.local/share/Diatar/logs/diatar-diagnostics.txt` | `~/.local/share/DiaVetito/logs/diatar-diagnostics.txt` |
+| Linux (Flatpak) | `~/.var/app/eu.diatar.diatar/data/Diatar/logs/diatar-diagnostics.txt` | `~/.var/app/eu.diatar.vetito/data/DiaVetito/logs/diatar-diagnostics.txt` |
+| macOS | `~/Library/Containers/com.example.diatarApp/Data/Library/Logs/diatar-diagnostics.txt` | `~/Library/Containers/eu.diatar.vetito/Data/Library/Logs/diatar-diagnostics.txt` |
+| iPhone, iPad | **Fájlok → Saját iPhone/iPad → Diatár → diagnostics → diatar-diagnostics.txt** | **Fájlok → Saját iPhone/iPad → Diavetítő → diagnostics → diatar-diagnostics.txt** |
+
+Hagyományos Linuxon, ha az `XDG_DATA_HOME` teljes útvonalként meg van adva,
+az helyettesíti a `~/.local/share` könyvtárat. Windowson a fenti útvonalat az
+Intéző címsorába, macOS-en a Finder **Ugrás mappához** mezőjébe illesztheted.
+Androidon (Android TV-n is, ha van rendszerfájlválasztó) a kézzel kiválasztott
+mentési helyen, weben a böngésző letöltései között keresd a korábban elmentett
+fájlt; ezeken a platformokon nincs automatikus, kívülről elérhető példány.
+Apple TV-n a külön fájlba mentés nem érhető el.
 
 A napló időpontokat, alkalmazás- és rendszerverziót, az alkalmazás
 háttérbe kerülését és visszatérését, valamint az MQTT-kapcsolódások,
@@ -88,12 +112,12 @@ Jelszót, felhasználónevet, hálózati címet, MQTT-topikot, vetített szöveg
 vagy képet nem rögzít; a nyers hibaüzenetek helyett csak hibatípust tárol.
 Semmit nem tölt fel automatikusan.
 
-Az újabb bejegyzések kiszorítják a legrégebbieket; a megosztott napló
+Az újabb bejegyzések kiszorítják a legrégebbieket; a mentett napló
 legfeljebb 1 MiB. Az életjelválaszok csak ritkítva kerülnek bele, így normál
 működés mellett több nap eseményei is elférnek. A mentés néhány másodpercenként,
 illetve háttérbe kerüléskor történik: váratlan leállásnál a legutolsó
-bejegyzések elveszhetnek. Felfüggesztett alkalmazásban a naplózás sem fut.
-Apple TV-n a megosztás nem érhető el, ezt az alkalmazás külön jelzi.
+bejegyzések elveszhetnek. Ez nem összeomlási napló: a naplózás indulása
+előtti hibákat nem rögzíti, és felfüggesztett alkalmazásban sem fut.
 
 ### A jelszó kezelése
 

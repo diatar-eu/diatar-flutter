@@ -3,17 +3,21 @@ package com.polyjoe.diavetito
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import eu.diatar.diagnostics.DiagnosticFileSaver
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+	private val diagnosticFileSaver = DiagnosticFileSaver(this)
+
 	companion object {
 		private const val SYSTEM_CHANNEL = "com.polyjoe.diavetito/system"
 	}
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
 		super.configureFlutterEngine(flutterEngine)
+		diagnosticFileSaver.register(flutterEngine.dartExecutor.binaryMessenger)
 		MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SYSTEM_CHANNEL)
 			.setMethodCallHandler { call, result ->
 				when (call.method) {
@@ -47,6 +51,11 @@ class MainActivity : FlutterActivity() {
 					else -> result.notImplemented()
 				}
 			}
+	}
+
+	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+		super.onActivityResult(requestCode, resultCode, data)
+		diagnosticFileSaver.onActivityResult(requestCode, resultCode, data)
 	}
 
 	private fun autostartStatus(bootReceiver: ComponentName): String =

@@ -238,7 +238,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
     final bool showColors = _matches(query, l10n.settingsSearchKeywordsColors);
     final bool showGeneral = _matches(
       query,
-      '${l10n.settingsSearchKeywordsGeneral} ${l10n.diagnosticsTitle} ${l10n.diagnosticsShare}',
+      '${l10n.settingsSearchKeywordsGeneral} ${l10n.diagnosticsTitle} ${l10n.diagnosticsSave}',
     );
     final bool showSystem = _matches(query, l10n.settingsSearchKeywordsSystem);
     final bool showCameraAvailable = !kIsWeb &&
@@ -873,18 +873,19 @@ class _SettingsSheetState extends State<SettingsSheet> {
         return <Widget>[
           DiagnosticControls(
             app: DiagnosticApp.receiver,
-            sharingAvailable: !SystemPlatform.isTvOs,
+            savingAvailable: !SystemPlatform.isTvOs,
             labels: DiagnosticLabels(
               title: l10n.diagnosticsTitle,
               hint: l10n.diagnosticsHint,
-              share: l10n.diagnosticsShare,
               save: l10n.diagnosticsSave,
+              saved: l10n.diagnosticsSaved,
               clear: l10n.diagnosticsClear,
               cleared: l10n.diagnosticsCleared,
               error: l10n.diagnosticsError,
               retry: l10n.diagnosticsRetry,
               empty: l10n.diagnosticsEmpty,
-              shareUnavailable: l10n.diagnosticsShareUnavailable,
+              saveUnavailable: l10n.diagnosticsSaveUnavailable,
+              ok: l10n.ok,
             ),
           ),
           const Divider(),

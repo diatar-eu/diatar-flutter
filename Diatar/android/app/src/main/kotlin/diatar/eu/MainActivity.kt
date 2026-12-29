@@ -20,6 +20,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import eu.diatar.diagnostics.DiagnosticFileSaver
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodCall
@@ -30,6 +31,8 @@ import java.io.IOException
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+	private val diagnosticFileSaver = DiagnosticFileSaver(this)
+
 	companion object {
 		private const val DIA_SAVE_CHANNEL = "diatar.eu/dia_save"
 		private const val ZIP_IMPORT_CHANNEL = "diatar.eu/zip_import"
@@ -97,6 +100,7 @@ class MainActivity : FlutterActivity() {
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
 		super.configureFlutterEngine(flutterEngine)
+		diagnosticFileSaver.register(flutterEngine.dartExecutor.binaryMessenger)
 		MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DIA_SAVE_CHANNEL)
 			.setMethodCallHandler { call, result ->
 				when (call.method) {
@@ -597,6 +601,7 @@ class MainActivity : FlutterActivity() {
 
 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
 		super.onActivityResult(requestCode, resultCode, data)
+		if (diagnosticFileSaver.onActivityResult(requestCode, resultCode, data)) return
 
         if (requestCode == REQUEST_FOLDER) {
             handleSyncFolderResult(resultCode, data)
