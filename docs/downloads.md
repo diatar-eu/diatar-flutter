@@ -35,8 +35,9 @@ adatokat és a más programok által is használt VC++ futtatókörnyezetet nem.
 A telepítő egyelőre nincs digitálisan aláírva, ezért a Windows SmartScreen
 figyelmeztethet. Csak megbízható Diatár-forrásból származó telepítőt indíts el.
 Windows N kiadáson a kamera- és hangfunkciókhoz a Windows Médiafunkció-csomagja
-is szükséges lehet. Az énektárak és egyéb tartalmak letöltése továbbra is a
-programból történik.
+is szükséges lehet. Az énektárak nincsenek a telepítőben. Ha a célgépen nincs
+internet, a telepítő mellé előre töltsd le a
+[teljes énektárcsomagot](#offline-hasznalat).
 
 ## Linux – közvetlenül futtatható csomagok
 
@@ -114,12 +115,52 @@ vagy a projekt GitHub-kiadásaiból töltsd le őket. A programok hozzáférnek 
 saját könyvtáradhoz, a hálózathoz, a hanghoz, a kijelzőkhöz és az eszközökhöz
 (például a kamerához); nem szigorúan elkülönített alkalmazások.
 
+## További letölthető programcsomagok
+
+| Platform | Diatár | DiaVetítő |
+|---|---|---|
+| Android – APK | [Diatar.apk](https://web.diatar.eu/downloads/Diatar/Diatar.apk) | [DiaVetito.apk](https://web.diatar.eu/downloads/DiaVetito/DiaVetito.apk) |
+| Windows 64 bit – ZIP | [Diatar-windows.zip](https://web.diatar.eu/downloads/Diatar/Diatar-windows.zip) | [DiaVetito-windows.zip](https://web.diatar.eu/downloads/DiaVetito/DiaVetito-windows.zip) |
+| Linux ARM64 – tar.gz | [Diatar-linux-arm64.tar.gz](https://web.diatar.eu/downloads/Diatar/Diatar-linux-arm64.tar.gz) | [DiaVetito-linux-arm64.tar.gz](https://web.diatar.eu/downloads/DiaVetito/DiaVetito-linux-arm64.tar.gz) |
+
+Az **APK** közvetlenül telepíthető Androidra. A **Windows ZIP** a közös
+telepítő alternatívája: bontsd ki a teljes csomagot, és a kibontott mappából
+indítsd a programot. A **Linux ARM64** csomag 64 bites ARM-rendszerhez való
+(például 64 bites Raspberry Pi OS-hez). Bontsd ki a teljes csomagot, és a
+`bundle` könyvtárból indítsd a programot.
+
+### Webes és áruházi kiadások
+
+| Platform | Diatár | DiaVetítő |
+|---|---|---|
+| Web | [Megnyitás böngészőben](https://web.diatar.eu/diatar) | [Megnyitás böngészőben](https://web.diatar.eu/diavetito) |
+| iOS | [App Store](https://apps.apple.com/hu/app/diat%C3%A1r/id6776971927?l=hu) | [App Store](https://apps.apple.com/hu/app/diavet%C3%ADt%C5%91/id6781180005?l=hu) |
+| Android | [Google Play](https://play.google.com/store/apps/details?id=diatar.eu) | [Google Play](https://play.google.com/store/apps/details?id=com.polyjoe.DiaVetito) |
+| macOS | [Mac App Store](https://apps.apple.com/cz/app/diat%C3%A1r/id6776971927?platform=mac) | [Mac App Store](https://apps.apple.com/cz/app/diavet%C3%ADt%C5%91/id6781180005?platform=mac) |
+| tvOS (Apple TV) | Nem érhető el | [App Store](https://apps.apple.com/us/app/diavet%C3%ADt%C5%91/id6781180005?platform=tv) |
+
+### Tesztverziók
+
+| Platform | Diatár | DiaVetítő |
+|---|---|---|
+| Android | [Csatlakozás a Google Play-teszthez](https://play.google.com/apps/testing/diatar.eu) | [Csatlakozás a Google Play-teszthez](https://play.google.com/apps/testing/com.polyjoe.DiaVetito) |
+| iOS | [Csatlakozás a TestFlight-teszthez](https://testflight.apple.com/join/FhXPgsdR) | [Csatlakozás a TestFlight-teszthez](https://testflight.apple.com/join/b5f978BX) |
+
 ## Énektárak (DTX) letöltése
 
 1. Kattints a **Letöltés** gombra a főképernyőn
 2. A letöltési párbeszédben jelöld ki a letölteni kívánt könyveket vagy a frissíteni kívánt könyveket
 3. A **Letöltés** gombbal indítsd el a letöltést
 4. A letöltési folyamat statusza alul látható
+
+### Offline használat
+
+Az [összes énektár egyetlen ZIP-csomagban](https://diatar.eu/downloads/enektarak/osszes-dtx.php)
+is letölthető. Ha a Diatárt internet nélküli eszközön telepíted vagy használod,
+töltsd le előre a ZIP-et egy internetre csatlakozó eszközön, másold át a
+célkészülékre, majd a Diatárban nyisd meg a **Letöltés** ablak **Kötetek**
+fülét. Az **Importálás (DTX vagy ZIP)** gombbal válaszd ki a ZIP-et;
+nem kell előre kibontani.
 
 ## Kották (DTZ) letöltése
 
