@@ -64,8 +64,9 @@ a helyreállítás az alkalmazás visszatérésekor folytatódik.
 
 ### Diagnosztikai napló mentése hiba esetén
 
-A **Beállítások → Általános → Diagnosztikai naplózás** kapcsolóval a
-Diatárban és a DiaVetítőben is bekapcsolhatod a kapcsolati események rögzítését.
+A **Diagnosztikai naplózás** kapcsolóval bekapcsolhatod a kapcsolati események
+rögzítését. A Diatárban a **Beállítások → Rendszer műveletek**, a DiaVetítőben
+a **Beállítások → Általános** alatt találod.
 A kapcsoló azonnal érvényes, a beállítások ablakának külön mentése nélkül is,
 és újraindítás után is megmarad. Alapértelmezésben ki van kapcsolva.
 

@@ -9,10 +9,24 @@ javítható és a mentés újra megpróbálható. Ütköző gyorsbillentyűknél
 ablak felsorolja az összes érintett billentyűkombinációt és a hozzájuk
 rendelt műveletek, énekek vagy diasorok nevét.
 
-Az **Általános** beállítások között kapcsolhatod be a diagnosztikai naplózást.
+## Rendszer műveletek
+
+Az **Énektárak újratöltése** újra beolvassa a már meglévő énektárfájlokat.
+Ez akkor hasznos, ha a fájlokat a Diatáron kívül módosítottad vagy cserélted.
+A keresőindex is újraépül, és az aktív diasorból kikerülnek azok az
+énektételek, amelyekre az újratöltött énektárakban már nincs érvényes hivatkozás.
+A gomb nem tölt le fájlokat, és nem frissíti a programot.
+
+A **Diagnosztikai naplózás** kapcsoló is itt található.
 A mentés lépéseit és a fájl pontos helyét lásd a
 [Diagnosztikai napló mentése](projection.md#diagnosztikai-naplo-mentese-hiba-eseten)
 szakaszban.
+
+## Impresszum
+
+Az **Adatforrások** alatt közvetlenül megnyitható a [Szentírás](https://szentiras.eu),
+a [napi zsolozsma](https://zsolozsma.hu) és a
+[napi lelki batyu](https://szentjozsefhackathon.github.io/napi-lelki-batyu) oldala.
 
 ## Automatikus indítás
 
@@ -116,7 +130,7 @@ amikor a vezérlőablak rejtve van.
   a beállítást; a kulcsot a megszokott módon kell elmenteni. Ugyanez a tesztgomb
   a Szentírás beillesztésekor megjelenő kulcsbekérő ablakban is elérhető.
 
-## Helyi hálózat (TCP/IP)
+## Helyi háló, Miracast, Kántorszem
 
 - **TCP kliens** — be/ki kapcsoló
 - **Célpontok** — IP cím és port lista (soronként)
@@ -133,13 +147,14 @@ amikor a vezérlőablak rejtve van.
 
 - **Betűméret** — alap betűméret px-ben
 - **Cím méret** — cím betűmérete px-ben
-- **Margók** — bal, jobb, felső, alsó margó pixelben
+- **Bal behúzás** — a betűméret és a címméret mellett állítható be
+- **Margók** — a **Bal**, **Jobb**, **Felső** és **Alsó** mező értéke pixelben
 - **Sorköz** — a sorköz mérete
-- **Kotta/Akkord arány** — a kotta és akkord méretezése
+- **Kotta méret arány** — a kotta méretezése
 - **Háttér mód** — Center, Zoom, Full, Cascade, Mirror
 - **Automatikus méretezés** — a szöveg automatikus igazítása
 - **Vízszintes/függőleges középre igazítás**
-- **Akkordok/Kotta/Háttérkép mutatása**
+- **Akkordok** — megjelenítés, méretezés, jelölésmód és opcionális jelek
 - **Szókiemelés** — kulcsszó kiemelés a vetítés közben
 - **Félkövér szöveg**
 
@@ -156,7 +171,7 @@ szövegrészhez tartozó hangcsoporton belül a hangfejek összeérhetnek,
 a következő szövegrész hangcsoportja előtt viszont legalább egy hangfejnyi
 hely marad. A hosszabb szöveg helyigénye ezen felül is érvényesül.
 A kulcsok és ütemjelek után a dalszöveg is beljebb
-kezdődik. A **Kotta/Akkord arány** kottaértéke nagyobb betűméretnél is
+kezdődik. A **Kotta méret arány** nagyobb betűméretnél is
 arányosan változtatja a kottát, a szöveg betűmagasságából kiindulva.
 
 Az ütemvonalak mindig a kódolásban megadott helyükön jelennek meg:

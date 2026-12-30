@@ -467,7 +467,11 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       'internet mqtt kozvetites felhasznalo user',
     );
     final bool showLan =
-        !kIsWeb && _matches(query, 'helyi halozat tcp ip port');
+        !kIsWeb &&
+        _matches(
+          query,
+          '${l10n.settingsLocalNetworkTitle} helyi halozat network tcp ip port',
+        );
     final bool showWol =
         !kIsWeb &&
         _matches(
@@ -476,19 +480,17 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         );
     final bool showProjection = _matches(
       query,
-      'vetites betu meret cim hatter opacity szinek szin',
+      'vetites betu meret cim behuzas margok hatter opacity szinek szin '
+      '${l10n.projectionSettingsTitle} ${l10n.settingsChordsTitle} '
+      'jelolesmod szimbolumos szoveges szamjegyes notation symbolic textual numeric moll szeptim heted',
     );
     final bool showFiles = _matches(
       query,
       'enektar fajlok dtx hatterkep hatter kep blank export import backup biztonsagi mentes zip',
     );
-    final bool showChords = _matches(
-      query,
-      'akkord chord jelolesmod szimbolumos szoveges szamjegyes notation symbolic textual numeric moll szeptim heted',
-    );
     final bool showGeneral = _matches(
       query,
-      'altalanos tema nyelv language gorgetheto akkord kotta hatterkep szokiemeles ${l10n.diagnosticsTitle} ${l10n.diagnosticsSave}',
+      'altalanos tema nyelv language gorgetheto kotta hatterkep szokiemeles',
     );
     final bool showControlButtons = _matches(
       query,
@@ -500,7 +502,8 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         _matches(query, 'beszedfelismero speech recognition mikrofon');
     final bool showSystem = _matches(
       query,
-      'rendszer kilepes leallas stop shutdown epstop epshutdown',
+      'rendszer kilepes leallas stop shutdown epstop epshutdown '
+      '${l10n.systemActionsReloadBooks} ${l10n.diagnosticsTitle} ${l10n.diagnosticsSave}',
     );
     final bool showExternalCommands =
         _supportsExternalCommandsPlatform() &&
@@ -522,22 +525,147 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       query,
       'impresszum impress imprint névjegy about verzió version licenc license',
     );
-    final bool anyVisible =
-        showInternet ||
-        showLan ||
-        showWol ||
-        showProjection ||
-        showFiles ||
-        showGeneral ||
-        showControlButtons ||
-        showChords ||
-        showSpeech ||
-        showSystem ||
-        showExternalCommands ||
-        showHotkeys ||
-        showPicPlc ||
-        showApiKeys ||
-        showImpresszum;
+    final List<Widget> tiles = <Widget>[
+      if (showInternet)
+        _settingsTile(
+          leading: const Icon(Icons.public),
+          title: Text(l10n.settingsInternetTitle),
+          subtitle: Text(
+            l10n.settingsInternetSubtitle(internetStatus, mqttUser),
+          ),
+          onTap: _openInternetSettings,
+          description: l10n.settingsInternetDescription,
+        ),
+      if (showLan)
+        _settingsTile(
+          leading: const Icon(Icons.lan),
+          title: Text(l10n.settingsLocalNetworkTitle),
+          subtitle: Text(
+            l10n.settingsLocalNetworkSubtitle(localNetworkStatus, tcpSummary),
+          ),
+          onTap: _openLocalNetworkSettings,
+          description: l10n.settingsLocalNetworkDescription,
+        ),
+      if (showWol)
+        _settingsTile(
+          leading: const Icon(Icons.offline_bolt),
+          title: Text(l10n.settingsWolTitle),
+          subtitle: Text(
+            l10n.settingsWolSubtitle(
+              _wolEnabled ? l10n.internetStatusOn : l10n.internetStatusOff,
+              wolSummary,
+            ),
+          ),
+          onTap: _openWakeOnLanSettings,
+          description: l10n.settingsWolDescription,
+        ),
+      if (showGeneral)
+        _settingsTile(
+          leading: const Icon(Icons.tune),
+          title: Text(l10n.settingsGeneralTitle),
+          subtitle: Text(
+            l10n.settingsGeneralSummary(themeLabel, languageLabel),
+          ),
+          onTap: _openGeneralSettings,
+          description: l10n.settingsGeneralDescription,
+        ),
+      if (showProjection)
+        _settingsTile(
+          leading: const Icon(Icons.slideshow),
+          title: Text(l10n.projectionSettingsTitle),
+          subtitle: Text(
+            l10n.settingsProjectionSummary(
+              _projFontSize.text.trim(),
+              _projTitleSize.text.trim(),
+            ),
+          ),
+          onTap: _openProjectionSettings,
+          description: l10n.projectionSettingsDescription,
+        ),
+      if (showFiles)
+        _settingsTile(
+          leading: const Icon(Icons.folder),
+          title: Text(l10n.settingsFilesTitle),
+          subtitle: Text(l10n.settingsFilesSummary(blankSummary)),
+          onTap: _openFileSettings,
+          description: l10n.settingsFilesDescription,
+        ),
+      if (showControlButtons)
+        _settingsTile(
+          leading: const Icon(Icons.smart_button_outlined),
+          title: Text(l10n.settingsControlButtonsTitle),
+          subtitle: Text(l10n.settingsControlButtonsSummary),
+          onTap: _openControlButtonSettings,
+        ),
+      if (showHotkeys)
+        _settingsTile(
+          leading: const Icon(Icons.keyboard_alt_outlined),
+          title: Text(l10n.settingsHotkeysTitle),
+          subtitle: Text(l10n.settingsHotkeysSummary),
+          onTap: _openDesktopHotkeySettings,
+          description: l10n.settingsHotkeysDescription,
+        ),
+      if (showApiKeys)
+        _settingsTile(
+          leading: const Icon(Icons.vpn_key),
+          title: Text(l10n.settingsApiKeysTitle),
+          subtitle: Text(
+            l10n.settingsApiKeysSubtitle(
+              _szentirasApiKey.text.trim().isEmpty
+                  ? l10n.settingsApiKeysStatusMissing
+                  : l10n.settingsApiKeysStatusSet,
+            ),
+          ),
+          onTap: _openApiKeysSettings,
+        ),
+      if (showSpeech)
+        _settingsTile(
+          leading: const Icon(Icons.mic),
+          title: Text(l10n.speechSettingsTitle),
+          subtitle: Text(l10n.speechSettingsSummary),
+          onTap: _openSpeechSettings,
+        ),
+      if (showPicPlc)
+        _settingsTile(
+          leading: const Icon(Icons.settings_remote_outlined),
+          title: Text(l10n.picPlcSettingsTitle),
+          subtitle: Text(
+            _picPlcEnabled
+                ? l10n.picPlcSettingsEnabledSummary(
+                    _picPlcPort.text.trim().isEmpty
+                        ? l10n.valueNotSet
+                        : _picPlcPort.text.trim(),
+                  )
+                : l10n.picPlcSettingsDisabledSummary,
+          ),
+          onTap: _openPicPlcSettings,
+          description: l10n.picPlcSettingsDescription,
+        ),
+      if (showExternalCommands)
+        _settingsTile(
+          leading: const Icon(Icons.terminal),
+          title: Text(l10n.externalCommandsTitle),
+          subtitle: Text(l10n.externalCommandsSummary),
+          onTap: _openExternalCommandSettings,
+          description: _externalCommandsDescription(l10n),
+        ),
+      if (showSystem)
+        _settingsTile(
+          leading: const Icon(Icons.power_settings_new),
+          title: Text(l10n.systemActionsTitle),
+          subtitle: Text(l10n.systemActionsSummary),
+          onTap: _openSystemActions,
+          description: l10n.systemActionsDescription,
+        ),
+      if (showImpresszum)
+        _settingsTile(
+          leading: const Icon(Icons.info_outline),
+          title: Text(l10n.impresszumTitle),
+          subtitle: Text(l10n.impresszumSummary),
+          onTap: _openImpresszumSheet,
+          description: l10n.impresszumDescription,
+        ),
+    ];
     return Padding(
       padding: EdgeInsets.only(
         left: 16,
@@ -584,206 +712,11 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: <Widget>[
-                  if (showInternet)
-                    _settingsTile(
-                      leading: const Icon(Icons.public),
-                      title: Text(l10n.settingsInternetTitle),
-                      subtitle: Text(
-                        l10n.settingsInternetSubtitle(internetStatus, mqttUser),
-                      ),
-                      onTap: _openInternetSettings,
-                      description: l10n.settingsInternetDescription,
-                    ),
-                  if (showInternet &&
-                      (showLan ||
-                          showProjection ||
-                          showFiles ||
-                          showGeneral ||
-                          showApiKeys))
-                    const Divider(height: 1),
-                  if (showApiKeys)
-                    _settingsTile(
-                      leading: const Icon(Icons.vpn_key),
-                      title: Text(l10n.settingsApiKeysTitle),
-                      subtitle: Text(
-                        l10n.settingsApiKeysSubtitle(
-                          _szentirasApiKey.text.trim().isEmpty
-                              ? l10n.settingsApiKeysStatusMissing
-                              : l10n.settingsApiKeysStatusSet,
-                        ),
-                      ),
-                      onTap: _openApiKeysSettings,
-                    ),
-                  if (showApiKeys &&
-                      (showLan || showProjection || showFiles || showGeneral))
-                    const Divider(height: 1),
-                  if (showLan)
-                    _settingsTile(
-                      leading: const Icon(Icons.lan),
-                      title: Text(l10n.settingsLocalNetworkTitle),
-                      subtitle: Text(
-                        l10n.settingsLocalNetworkSubtitle(
-                          localNetworkStatus,
-                          tcpSummary,
-                        ),
-                      ),
-                      onTap: _openLocalNetworkSettings,
-                      description: l10n.settingsLocalNetworkDescription,
-                    ),
-                  if (showLan && (showProjection || showFiles || showGeneral))
-                    const Divider(height: 1),
-                  if (showWol)
-                    _settingsTile(
-                      leading: const Icon(Icons.offline_bolt),
-                      title: Text(l10n.settingsWolTitle),
-                      subtitle: Text(
-                        l10n.settingsWolSubtitle(
-                          _wolEnabled
-                              ? l10n.internetStatusOn
-                              : l10n.internetStatusOff,
-                          wolSummary,
-                        ),
-                      ),
-                      onTap: _openWakeOnLanSettings,
-                      description: l10n.settingsWolDescription,
-                    ),
-                  if (showWol && (showProjection || showFiles || showGeneral))
-                    const Divider(height: 1),
-                  if (showProjection)
-                    _settingsTile(
-                      leading: const Icon(Icons.slideshow),
-                      title: Text(l10n.projectionSettingsTitle),
-                      subtitle: Text(
-                        l10n.settingsProjectionSummary(
-                          _projFontSize.text.trim(),
-                          _projTitleSize.text.trim(),
-                        ),
-                      ),
-                      onTap: _openProjectionSettings,
-                      description: l10n.projectionSettingsDescription,
-                    ),
-                  if (showProjection &&
-                      (showFiles ||
-                          showGeneral ||
-                          showChords ||
-                          showSpeech ||
-                          showHotkeys))
-                    const Divider(height: 1),
-                  if (showFiles)
-                    _settingsTile(
-                      leading: const Icon(Icons.folder),
-                      title: Text(l10n.settingsFilesTitle),
-                      subtitle: Text(l10n.settingsFilesSummary(blankSummary)),
-                      onTap: _openFileSettings,
-                      description: l10n.settingsFilesDescription,
-                    ),
-                  if (showFiles &&
-                      (showGeneral || showChords || showSpeech || showHotkeys))
-                    const Divider(height: 1),
-                  if (showGeneral)
-                    _settingsTile(
-                      leading: const Icon(Icons.tune),
-                      title: Text(l10n.settingsGeneralTitle),
-                      subtitle: Text(
-                        l10n.settingsGeneralSummary(themeLabel, languageLabel),
-                      ),
-                      onTap: _openGeneralSettings,
-                      description: l10n.settingsGeneralDescription,
-                    ),
-                  if (showGeneral && showChords) const Divider(height: 1),
-                  if (showControlButtons) ...<Widget>[
-                    _settingsTile(
-                      leading: const Icon(Icons.smart_button_outlined),
-                      title: Text(l10n.settingsControlButtonsTitle),
-                      subtitle: Text(l10n.settingsControlButtonsSummary),
-                      onTap: _openControlButtonSettings,
-                    ),
-                    const Divider(height: 1),
+                  for (int i = 0; i < tiles.length; i++) ...<Widget>[
+                    if (i > 0) const Divider(height: 1),
+                    tiles[i],
                   ],
-                  if (showChords)
-                    _settingsTile(
-                      leading: const Icon(Icons.music_note_outlined),
-                      title: Text(l10n.settingsChordsTitle),
-                      subtitle: Text(
-                        _projUseAkkord
-                            ? l10n.settingsChordsSummary
-                            : l10n.chordNotationOff,
-                      ),
-                      onTap: _openChordSettings,
-                      description: l10n.settingsChordsDescription,
-                    ),
-                  if (showChords &&
-                      (showSpeech ||
-                          showExternalCommands ||
-                          showSystem ||
-                          showHotkeys))
-                    const Divider(height: 1),
-                  if (showSpeech)
-                    _settingsTile(
-                      leading: const Icon(Icons.mic),
-                      title: Text(l10n.speechSettingsTitle),
-                      subtitle: Text(l10n.speechSettingsSummary),
-                      onTap: _openSpeechSettings,
-                    ),
-                  if (showSpeech &&
-                      (showExternalCommands || showSystem || showHotkeys))
-                    const Divider(height: 1),
-                  if (showExternalCommands)
-                    _settingsTile(
-                      leading: const Icon(Icons.terminal),
-                      title: Text(l10n.externalCommandsTitle),
-                      subtitle: Text(l10n.externalCommandsSummary),
-                      onTap: _openExternalCommandSettings,
-                      description: _externalCommandsDescription(l10n),
-                    ),
-                  if (showExternalCommands && (showSystem || showHotkeys))
-                    const Divider(height: 1),
-                  if (showSystem)
-                    _settingsTile(
-                      leading: const Icon(Icons.power_settings_new),
-                      title: Text(l10n.systemActionsTitle),
-                      subtitle: Text(l10n.systemActionsSummary),
-                      onTap: _openSystemActions,
-                      description: l10n.systemActionsDescription,
-                    ),
-                  if (showSystem && showHotkeys) const Divider(height: 1),
-                  if (showHotkeys)
-                    _settingsTile(
-                      leading: const Icon(Icons.keyboard_alt_outlined),
-                      title: Text(l10n.settingsHotkeysTitle),
-                      subtitle: Text(l10n.settingsHotkeysSummary),
-                      onTap: _openDesktopHotkeySettings,
-                      description: l10n.settingsHotkeysDescription,
-                    ),
-                  if (showHotkeys && showImpresszum && !showPicPlc)
-                    const Divider(height: 1),
-                  if (showHotkeys && showPicPlc) const Divider(height: 1),
-                  if (showPicPlc)
-                    _settingsTile(
-                      leading: const Icon(Icons.settings_remote_outlined),
-                      title: Text(l10n.picPlcSettingsTitle),
-                      subtitle: Text(
-                        _picPlcEnabled
-                            ? l10n.picPlcSettingsEnabledSummary(
-                                _picPlcPort.text.trim().isEmpty
-                                    ? l10n.valueNotSet
-                                    : _picPlcPort.text.trim(),
-                              )
-                            : l10n.picPlcSettingsDisabledSummary,
-                      ),
-                      onTap: _openPicPlcSettings,
-                      description: l10n.picPlcSettingsDescription,
-                    ),
-                  if (showPicPlc && showImpresszum) const Divider(height: 1),
-                  if (showImpresszum)
-                    _settingsTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: Text(l10n.impresszumTitle),
-                      subtitle: Text(l10n.impresszumSummary),
-                      onTap: _openImpresszumSheet,
-                      description: l10n.impresszumDescription,
-                    ),
-                  if (!anyVisible)
+                  if (tiles.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(l10n.settingsNoResults),
@@ -1972,84 +1905,99 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     return _applySettingsSafely(updated);
   }
 
-  Future<void> _openChordSettings() {
-    return _openSectionSheet(
-      title: context.l10n.settingsChordsTitle,
-      builder: (BuildContext context, void Function(void Function()) setBoth) {
-        final l10n = context.l10n;
-        // Each label spells out the chords it produces, so the choice is not a
-        // guess from a word alone.
-        final List<Widget> notationTiles =
-            <(int, String)>[
-              (
-                chordNotationToStorage(ChordNotation.symbolic),
-                l10n.chordNotationSymbolic,
-              ),
-              (
-                chordNotationToStorage(ChordNotation.textual),
-                l10n.chordNotationTextual,
-              ),
-              (
-                chordNotationToStorage(ChordNotation.numeric),
-                l10n.chordNotationNumeric,
-              ),
-            ].map(((int, String) option) {
-              return RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                value: option.$1.toString(),
-                enabled: _projUseAkkord,
-                title: Text(option.$2),
-              );
-            }).toList();
+  List<Widget> _chordSettings(
+    BuildContext context,
+    void Function(void Function()) setBoth,
+  ) {
+    final l10n = context.l10n;
+    // Each label spells out the chords it produces, so the choice is not a
+    // guess from a word alone.
+    final List<Widget> notationTiles =
+        <(int, String)>[
+          (
+            chordNotationToStorage(ChordNotation.symbolic),
+            l10n.chordNotationSymbolic,
+          ),
+          (
+            chordNotationToStorage(ChordNotation.textual),
+            l10n.chordNotationTextual,
+          ),
+          (
+            chordNotationToStorage(ChordNotation.numeric),
+            l10n.chordNotationNumeric,
+          ),
+        ].map(((int, String) option) {
+          return RadioListTile<String>(
+            contentPadding: EdgeInsets.zero,
+            value: option.$1.toString(),
+            enabled: _projUseAkkord,
+            title: Text(option.$2),
+          );
+        }).toList();
 
-        return <Widget>[
-          // First on purpose: it is the master switch for everything below.
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _projUseAkkord,
-            onChanged: (bool v) => setBoth(() => _projUseAkkord = v),
-            title: Text(l10n.showChords),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.chordNotationLabel,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          Text(
-            l10n.chordNotationHint,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          RadioGroup<String>(
-            groupValue: _projAkkordNotation.toString(),
-            onChanged: (String? v) =>
-                setBoth(() => _projAkkordNotation = int.parse(v ?? '0')),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: notationTiles,
-            ),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _projAkkordOptionalSeventh,
-            onChanged: _projUseAkkord
-                ? (bool v) => setBoth(() => _projAkkordOptionalSeventh = v)
-                : null,
-            title: Text(l10n.chordOptionalSeventh),
-            subtitle: Text(l10n.chordOptionalSeventhHint),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _projAkkordMinorAsDash,
-            onChanged: _projUseAkkord
-                ? (bool v) => setBoth(() => _projAkkordMinorAsDash = v)
-                : null,
-            title: Text(l10n.chordMinorAsDash),
-            subtitle: Text(l10n.chordMinorAsDashHint),
-          ),
-        ];
-      },
-    );
+    return <Widget>[
+      Text(
+        l10n.settingsChordsTitle,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      Text(
+        l10n.settingsChordsDescription,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      // First on purpose: it is the master switch for everything below.
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _projUseAkkord,
+        onChanged: (bool v) => setBoth(() => _projUseAkkord = v),
+        title: Text(l10n.showChords),
+      ),
+      DropdownButtonFormField<int>(
+        initialValue: _projAkkordArany,
+        decoration: InputDecoration(labelText: l10n.chordScale),
+        items: List<DropdownMenuItem<int>>.generate(20, (int i) {
+          final int value = (i + 1) * 10;
+          return DropdownMenuItem<int>(value: value, child: Text('$value%'));
+        }),
+        onChanged: (int? v) => setBoth(() => _projAkkordArany = v ?? 100),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        l10n.chordNotationLabel,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      Text(
+        l10n.chordNotationHint,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      RadioGroup<String>(
+        groupValue: _projAkkordNotation.toString(),
+        onChanged: (String? v) =>
+            setBoth(() => _projAkkordNotation = int.parse(v ?? '0')),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: notationTiles,
+        ),
+      ),
+      const SizedBox(height: 8),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _projAkkordOptionalSeventh,
+        onChanged: _projUseAkkord
+            ? (bool v) => setBoth(() => _projAkkordOptionalSeventh = v)
+            : null,
+        title: Text(l10n.chordOptionalSeventh),
+        subtitle: Text(l10n.chordOptionalSeventhHint),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _projAkkordMinorAsDash,
+        onChanged: _projUseAkkord
+            ? (bool v) => setBoth(() => _projAkkordMinorAsDash = v)
+            : null,
+        title: Text(l10n.chordMinorAsDash),
+        subtitle: Text(l10n.chordMinorAsDashHint),
+      ),
+    ];
   }
 
   Future<void> _openGeneralSettings() {
@@ -2058,23 +2006,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       builder: (BuildContext context, void Function(void Function()) setBoth) {
         final l10n = context.l10n;
         return <Widget>[
-          DiagnosticControls(
-            app: DiagnosticApp.sender,
-            labels: DiagnosticLabels(
-              title: l10n.diagnosticsTitle,
-              hint: l10n.diagnosticsHint,
-              save: l10n.diagnosticsSave,
-              saved: l10n.diagnosticsSaved,
-              clear: l10n.diagnosticsClear,
-              cleared: l10n.diagnosticsCleared,
-              error: l10n.diagnosticsError,
-              retry: l10n.diagnosticsRetry,
-              empty: l10n.diagnosticsEmpty,
-              saveUnavailable: l10n.diagnosticsSaveUnavailable,
-              ok: l10n.ok,
-            ),
-          ),
-          const Divider(),
           DropdownButtonFormField<int>(
             initialValue: _appThemeMode,
             decoration: InputDecoration(labelText: l10n.uiTheme),
@@ -2139,12 +2070,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
                 ? (bool v) => setBoth(() => _advanceAfterMusic = v)
                 : null,
             title: Text(l10n.advanceAfterMusic),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _projUseAkkord,
-            onChanged: (bool v) => setBoth(() => _projUseAkkord = v),
-            title: Text(l10n.showChords),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -2404,7 +2329,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
                   }
                   widget.onReloadBooksRequested();
                 },
-                child: Text(l10n.refreshTooltip),
+                child: Text(l10n.systemActionsReloadBooks),
               ),
               OutlinedButton(
                 onPressed: widget.onRemoteStopRequested,
@@ -2415,6 +2340,23 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
                 child: Text(l10n.remoteMachineStop),
               ),
             ],
+          ),
+          const Divider(),
+          DiagnosticControls(
+            app: DiagnosticApp.sender,
+            labels: DiagnosticLabels(
+              title: l10n.diagnosticsTitle,
+              hint: l10n.diagnosticsHint,
+              save: l10n.diagnosticsSave,
+              saved: l10n.diagnosticsSaved,
+              clear: l10n.diagnosticsClear,
+              cleared: l10n.diagnosticsCleared,
+              error: l10n.diagnosticsError,
+              retry: l10n.diagnosticsRetry,
+              empty: l10n.diagnosticsEmpty,
+              saveUnavailable: l10n.diagnosticsSaveUnavailable,
+              ok: l10n.ok,
+            ),
           ),
         ];
       },
@@ -2754,14 +2696,18 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             url: 'https://szentjozsef.jezsuita.hu/szent-jozsef-hackathon/',
           ),
           const Divider(height: 1),
-          _impresszumSection(
-            l10n.impresszumDataSources,
-            l10n.impresszumSzentiras,
+          _impresszumSection(l10n.impresszumDataSources, null),
+          _impresszumLink(
+            label: l10n.impresszumSzentiras,
+            url: 'https://szentiras.eu',
           ),
           _impresszumLink(
-            label: l10n.impresszumSzentirasLink,
-            subtitle: 'szentiras.eu',
-            url: 'https://szentiras.eu',
+            label: l10n.impresszumZsolozsma,
+            url: 'https://zsolozsma.hu',
+          ),
+          _impresszumLink(
+            label: l10n.impresszumNapiLelkiBatyu,
+            url: 'https://szentjozsefhackathon.github.io/napi-lelki-batyu',
           ),
           const Divider(height: 1),
           _impresszumSection(l10n.impresszumLicenses, null),
@@ -2828,14 +2774,14 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
 
   Widget _impresszumLink({
     required String label,
-    required String subtitle,
+    String? subtitle,
     required String url,
   }) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
       title: Text(label),
-      subtitle: Text(subtitle),
+      subtitle: subtitle == null ? null : Text(subtitle),
       trailing: const Icon(Icons.open_in_new, size: 18),
       onTap: () => launchUrl(Uri.parse(url)),
     );
@@ -4085,15 +4031,14 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              _projectionNumberField(l10n.fontSize, _projFontSize),
-              _projectionNumberField(l10n.titleSize, _projTitleSize),
+              _projectionNumberField(l10n.fontSize, _projFontSize, width: 90),
+              _projectionNumberField(l10n.titleSize, _projTitleSize, width: 90),
+              _projectionNumberField(
+                l10n.leftMargin,
+                _projLeftIndent,
+                width: 90,
+              ),
             ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _projLeftIndent,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l10n.leftMargin),
           ),
           const SizedBox(height: 8),
           Text(
@@ -4134,18 +4079,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               );
             }),
             onChanged: (int? v) => setBoth(() => _projKottaArany = v ?? 100),
-          ),
-          DropdownButtonFormField<int>(
-            initialValue: _projAkkordArany,
-            decoration: InputDecoration(labelText: l10n.chordScale),
-            items: List<DropdownMenuItem<int>>.generate(20, (int i) {
-              final int value = (i + 1) * 10;
-              return DropdownMenuItem<int>(
-                value: value,
-                child: Text('$value%'),
-              );
-            }),
-            onChanged: (int? v) => setBoth(() => _projAkkordArany = v ?? 100),
           ),
           DropdownButtonFormField<int>(
             initialValue: _projBgMode,
@@ -4244,6 +4177,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             onChanged: (bool v) => setBoth(() => _projBoldText = v),
             title: Text(l10n.boldText),
           ),
+          const Divider(),
+          ..._chordSettings(context, setBoth),
+          const Divider(),
           const SizedBox(height: 8),
           Text(l10n.colorsTitle, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 6),
@@ -4685,10 +4621,11 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
 
   Widget _projectionNumberField(
     String label,
-    TextEditingController controller,
-  ) {
+    TextEditingController controller, {
+    double width = 64,
+  }) {
     return SizedBox(
-      width: 150,
+      width: width,
       child: TextField(
         controller: controller,
         keyboardType: TextInputType.number,

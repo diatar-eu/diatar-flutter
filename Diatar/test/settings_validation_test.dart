@@ -21,6 +21,7 @@ Future<void> _openSettings(
   DiatarSettingsInitialSection? initialSection,
   Future<void> Function(AppSettings)? onApply,
   Future<void> Function(PicPlcConfiguration)? onApplyPicPlc,
+  VoidCallback? onReloadBooksRequested,
   List<SongHotkeyOption> Function()? availableSongsLoader,
   List<CustomOrderSetOption> Function()? availableOrderSetsLoader,
 }) async {
@@ -43,7 +44,7 @@ Future<void> _openSettings(
                 onApply: onApply ?? (_) async {},
                 onApplyPicPlc: onApplyPicPlc ?? (_) async {},
                 onExitRequested: () {},
-                onReloadBooksRequested: () {},
+                onReloadBooksRequested: onReloadBooksRequested ?? () {},
                 onRemoteStopRequested: () {},
                 onRemoteShutdownRequested: () {},
                 availableSongsLoader: availableSongsLoader,
@@ -73,6 +74,116 @@ void main() {
       buildSignature: '',
     );
     l10n = await AppLocalizations.delegate.load(const Locale('hu'));
+  });
+
+  testWidgets(
+    'settings list follows the operator workflow',
+    (tester) async {
+      await _openSettings(tester);
+
+      final tiles = find.descendant(
+        of: find.byType(DiatarSettingsSheet),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        tester.widgetList<ListTile>(tiles).map((tile) {
+          return (tile.title! as Text).data;
+        }),
+        [
+          l10n.settingsInternetTitle,
+          l10n.settingsLocalNetworkTitle,
+          l10n.settingsWolTitle,
+          l10n.settingsGeneralTitle,
+          l10n.projectionSettingsTitle,
+          l10n.settingsFilesTitle,
+          l10n.settingsControlButtonsTitle,
+          l10n.settingsHotkeysTitle,
+          l10n.settingsApiKeysTitle,
+          l10n.speechSettingsTitle,
+          l10n.picPlcSettingsTitle,
+          l10n.externalCommandsTitle,
+          l10n.systemActionsTitle,
+          l10n.impresszumTitle,
+        ],
+      );
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.windows,
+    }),
+  );
+
+  testWidgets('projection groups compact fields and chord options', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 650));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _openSettings(tester);
+    await tester.enterText(find.byType(TextField), l10n.settingsChordsTitle);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settingsGeneralTitle), findsNothing);
+    await _press(tester, l10n.projectionSettingsTitle);
+
+    double fieldTop(String label) {
+      final field = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == label,
+      );
+      return tester.getTopLeft(field).dy;
+    }
+
+    expect(fieldTop(l10n.titleSize), fieldTop(l10n.fontSize));
+    expect(fieldTop(l10n.leftMargin), fieldTop(l10n.fontSize));
+    expect(
+      fieldTop(l10n.projectionMarginRight),
+      fieldTop(l10n.projectionMarginLeft),
+    );
+    expect(
+      fieldTop(l10n.projectionMarginTop),
+      fieldTop(l10n.projectionMarginLeft),
+    );
+    expect(
+      fieldTop(l10n.projectionMarginBottom),
+      fieldTop(l10n.projectionMarginLeft),
+    );
+    expect(find.text(l10n.showChords), findsOneWidget);
+    expect(find.text(l10n.chordNotationLabel), findsOneWidget);
+  });
+
+  testWidgets('system actions contains diagnostics and reloads songbooks', (
+    tester,
+  ) async {
+    int reloads = 0;
+    await _openSettings(tester, onReloadBooksRequested: () => reloads++);
+    await tester.enterText(find.byType(TextField), l10n.diagnosticsTitle);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settingsGeneralTitle), findsNothing);
+    await _press(tester, l10n.systemActionsTitle);
+
+    expect(
+      find.widgetWithText(SwitchListTile, l10n.diagnosticsTitle),
+      findsOneWidget,
+    );
+    await _press(tester, l10n.systemActionsReloadBooks);
+    expect(reloads, 1);
+    expect(find.byType(DiatarSettingsSheet), findsNothing);
+  });
+
+  testWidgets('impressum data sources each have a linked row', (tester) async {
+    await _openSettings(tester);
+    await _press(tester, l10n.impresszumTitle);
+
+    for (final label in [
+      l10n.impresszumSzentiras,
+      l10n.impresszumZsolozsma,
+      l10n.impresszumNapiLelkiBatyu,
+    ]) {
+      final row = tester.widget<ListTile>(
+        find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
+      );
+      expect(row.onTap, isNotNull);
+      expect(row.subtitle, isNull);
+      expect((row.trailing as Icon).icon, Icons.open_in_new);
+    }
   });
 
   testWidgets(
