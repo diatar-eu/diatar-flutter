@@ -14,8 +14,21 @@ Future<XFile?> pickAndroidZipImportFile() async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
     return null;
   }
-  final String? path = await _channel.invokeMethod<String>('pickZipToCache');
-  return path == null || path.isEmpty ? null : XFile(path);
+  final selection = await _channel.invokeMapMethod<String, String>(
+    'pickZipToCache',
+  );
+  final path = selection?['path'];
+  if (path == null || path.isEmpty) return null;
+  final name = selection?['name'];
+  return name == null ? XFile(path) : _StagedZipFile(path, name);
+}
+
+// The native XFile implementation derives its name from the local path.
+class _StagedZipFile extends XFile {
+  _StagedZipFile(super.path, this.name);
+
+  @override
+  final String name;
 }
 
 Future<void> deleteAndroidZipImportFile(String path) async {
