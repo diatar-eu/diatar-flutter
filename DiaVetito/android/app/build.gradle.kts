@@ -60,3 +60,11 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Replace the older Android libraries pulled in by mobile_scanner 5.x.
+    // Keep the barcode model bundled for offline scanning.
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+}

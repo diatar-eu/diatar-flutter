@@ -192,24 +192,12 @@ jobs:
         working-directory: ${{ matrix.app }}
         run: flutter pub get
 
-      - name: Set up Android Rust targets
-        if: matrix.app == 'Diatar'
-        # Cargokit builds from source when rustup is available. The irondash
-        # prebuilt library uses 4 KiB ELF alignment on 64-bit Android.
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup target add --toolchain stable aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-
       - name: Build APK (Release)
         working-directory: ${{ matrix.app }}
         run: |
-          # Cargokit appends its own flags to CARGO_ENCODED_RUSTFLAGS.
-          if [ "${{ matrix.app }}" = 'Diatar' ]; then
-            export CARGO_ENCODED_RUSTFLAGS='-Clink-arg=-Wl,-z,max-page-size=16384'
-          fi
           max_retries=3
           for i in $(seq 1 $max_retries); do
-            if flutter build apk --release; then
+            if bash ../.github/scripts/build-android-with-rust.sh flutter build apk --release; then
               exit 0
             fi
             if [ "$i" -eq "$max_retries" ]; then
@@ -222,7 +210,6 @@ jobs:
           done
 
       - name: Verify 16 KiB Android page size compatibility
-        if: matrix.app == 'Diatar'
         working-directory: ${{ matrix.app }}
         run: |
           zipalign=$(find "${ANDROID_HOME}/build-tools" -type f -name zipalign | sort -V | tail -n 1)
@@ -710,6 +697,13 @@ jobs:
       - name: Decode Play Store JSON key
         run: |
           echo '${{ secrets.PLAY_STORE_JSON_KEY }}' > ${{ matrix.app }}/android/play_store_key.json
+
+      - name: Set up Bundletool
+        run: |
+          jar="$RUNNER_TEMP/bundletool-all-1.18.2.jar"
+          curl --fail --location --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar --output "$jar"
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  $jar" | sha256sum --check
+          echo "BUNDLETOOL_JAR=$jar" >> "$GITHUB_ENV"
 
       - name: Fastlane Deploy
         working-directory: ${{ matrix.app }}/android

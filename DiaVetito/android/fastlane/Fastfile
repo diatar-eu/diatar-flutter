@@ -1,18 +1,24 @@
 default_platform(:android)
 
 platform :android do
-  desc "Build and deploy to the Play Store production track"
-  lane :deploy do
-    # The Gradle wrapper (gradlew) is gitignored, so it is absent from CI
-    # checkouts. `flutter build` generates it automatically, so we must not
-    # invoke the `gradle` action before the wrapper exists. `flutter clean`
-    # provides the equivalent clean build instead.
+  private_lane :build_checked_bundle do
+    # Flutter creates the Gradle wrapper if it is missing from the checkout.
     sh("flutter", "clean")
     sh("flutter", "pub", "get")
-    sh("flutter", "build", "appbundle", "--release")
+    sh("bash", "../../../.github/scripts/build-android-with-rust.sh",
+       "flutter", "build", "appbundle", "--release")
+
+    aab = "../build/app/outputs/bundle/release/app-release.aab"
+    sh("python3", "../../../.github/scripts/check-android-page-size.py", aab)
+    aab
+  end
+
+  desc "Build and deploy to the Play Store production track"
+  lane :deploy do
+    aab = build_checked_bundle
     upload_to_play_store(
       track: 'production',
-      aab: '../build/app/outputs/bundle/release/app-release.aab',
+      aab: aab,
       skip_upload_metadata: true,
       skip_upload_images: true,
       skip_upload_screenshots: true
@@ -29,12 +35,10 @@ platform :android do
 
   desc "Build and deploy to the Play Store beta track"
   lane :beta do
-    sh("flutter", "clean")
-    sh("flutter", "pub", "get")
-    sh("flutter", "build", "appbundle", "--release")
+    aab = build_checked_bundle
     upload_to_play_store(
       track: 'beta',
-      aab: '../build/app/outputs/bundle/release/app-release.aab',
+      aab: aab,
       skip_upload_metadata: true,
       skip_upload_images: true,
       skip_upload_screenshots: true

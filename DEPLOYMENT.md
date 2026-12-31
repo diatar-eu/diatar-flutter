@@ -225,6 +225,19 @@ You must configure the following repository secrets in **Settings → Secrets an
 
 ## Local testing (optional)
 
+Android lanes require Rustup, Bash, Python 3 and the standalone
+[Bundletool JAR](https://github.com/google/bundletool/releases/tag/1.18.2).
+Set `BUNDLETOOL_JAR` to its absolute path. Fastlane builds the native
+dependencies from source and verifies the AAB's 64-bit ELF libraries and
+16 KiB ZIP alignment setting before either Play Store track can upload it.
+
+For a local debug APK with the same compiler and alignment settings, run
+this command from either app directory in Bash:
+
+```bash
+bash ../.github/scripts/build-android-with-rust.sh flutter build apk --debug
+```
+
 You can run the Fastlane lanes locally from each platform directory:
 
 ```bash
