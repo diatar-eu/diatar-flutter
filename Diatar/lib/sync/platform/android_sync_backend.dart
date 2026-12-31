@@ -30,7 +30,7 @@ class AndroidSyncBackend implements SyncBackend {
   }
 
   @override
-  String get localFolderName => 'Android';
+  SyncLocalDevice get localDevice => SyncLocalDevice.android;
 
   @override
   bool get supportsUsbEject => true;

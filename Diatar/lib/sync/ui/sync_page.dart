@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../models/folder_selection.dart';
 import '../models/sync_plan.dart';
 import '../models/sync_progress.dart';
@@ -75,17 +76,15 @@ class _SyncPageState extends State<SyncPage> {
     super.dispose();
   }
 
-  String get _localFolderTitle =>
-      '${_backend.localFolderName} mappa';
-
-  String get _localToUsbTitle =>
-      '${_backend.localFolderName} → Pendrive';
-
-  String get _usbToLocalTitle =>
-      'Pendrive → ${_backend.localFolderName}';
-
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final localDevice = switch (_backend.localDevice) {
+      SyncLocalDevice.computer => l10n.syncComputerDevice,
+      SyncLocalDevice.android => l10n.syncAndroidDevice,
+    };
+    final usbDevice = l10n.syncUsbDevice;
+
     return Scaffold(
       appBar: AppBar(
         leading: widget.onClose == null
@@ -122,52 +121,24 @@ class _SyncPageState extends State<SyncPage> {
 
                   const SizedBox(height: 24),
 
-                  _sectionTitle(
-                    _localFolderTitle,
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  _folderText(
-                    _localFolder,
-                  ),
-
-                  const SizedBox(height: 8),
-
                   FilledButton(
-                    onPressed:
-                        _syncRunning
-                            ? null
-                            : _selectLocalFolder,
+                    onPressed: _syncRunning ? null : _selectLocalFolder,
                     child: Text(
-                      '$_localFolderTitle KIVÁLASZTÁSA'
-                          .toUpperCase(),
+                      l10n.syncSelectFolder(localDevice).toUpperCase(),
                     ),
                   ),
-
+                  const SizedBox(height: 5),
+                  _folderText(_localFolder, l10n.syncFolderNotSelected),
                   const SizedBox(height: 20),
 
-                  _sectionTitle(
-                    'Pendrive mappa',
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  _folderText(
-                    _usbFolder,
-                  ),
-
-                  const SizedBox(height: 8),
-
                   FilledButton(
-                    onPressed:
-                        _syncRunning
-                            ? null
-                            : _selectUsbFolder,
-                    child: const Text(
-                      'PENDRIVE MAPPA KIVÁLASZTÁSA',
+                    onPressed: _syncRunning ? null : _selectUsbFolder,
+                    child: Text(
+                      l10n.syncSelectFolder(usbDevice).toUpperCase(),
                     ),
                   ),
+                  const SizedBox(height: 5),
+                  _folderText(_usbFolder, l10n.syncFolderNotSelected),
 
                   const SizedBox(height: 20),
                   const Divider(),
@@ -195,7 +166,7 @@ class _SyncPageState extends State<SyncPage> {
                           contentPadding:
                               EdgeInsets.zero,
                           title: Text(
-                            _localToUsbTitle,
+                            l10n.syncDirectionRoute(localDevice, usbDevice),
                           ),
                           value:
                               SyncDirection
@@ -208,7 +179,7 @@ class _SyncPageState extends State<SyncPage> {
                           contentPadding:
                               EdgeInsets.zero,
                           title: Text(
-                            _usbToLocalTitle,
+                            l10n.syncDirectionRoute(usbDevice, localDevice),
                           ),
                           value:
                               SyncDirection
@@ -379,12 +350,9 @@ class _SyncPageState extends State<SyncPage> {
     );
   }
 
-  Widget _folderText(
-    FolderSelection? folder,
-  ) {
+  Widget _folderText(FolderSelection? folder, String notSelected) {
     return Text(
-      folder?.displayName ??
-          'Nincs kiválasztva',
+      folder?.displayName ?? notSelected,
       style: TextStyle(
         fontSize: 14,
         color:

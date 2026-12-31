@@ -1792,6 +1792,29 @@
   "picPlcLedBackward": "Hátra irány",
   "songOrder": "Énekrend",
   "songOrderSlide": "Énekrend dia",
+  "syncComputerDevice": "Számítógép",
+  "syncAndroidDevice": "Android",
+  "syncUsbDevice": "Pendrive",
+  "syncSelectFolder": "{device} mappa kiválasztása",
+  "@syncSelectFolder": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "syncFolderNotSelected": "Nincs kiválasztva",
+  "syncDirectionRoute": "{source} → {target}",
+  "@syncDirectionRoute": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "customOrderEmbedImagesTitle": "Képek beágyazása?",
   "customOrderEmbedImagesMessage": "A diasor képeket tartalmaz. Beágyazzuk őket a DIA fájlba, hogy az eredeti képfájlok nélkül is használható legyen?",
   "customOrderEmbedImagesNo": "Ne ágyazza be",

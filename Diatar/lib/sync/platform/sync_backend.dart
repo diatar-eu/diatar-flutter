@@ -3,8 +3,10 @@ import '../models/sync_plan.dart';
 import '../models/sync_progress.dart';
 import '../models/sync_result.dart';
 
+enum SyncLocalDevice { computer, android }
+
 abstract class SyncBackend {
-  String get localFolderName;
+  SyncLocalDevice get localDevice;
 
   bool get supportsUsbEject;
 
@@ -18,10 +20,7 @@ abstract class SyncBackend {
 
   Future<FolderSelection?> loadUsbFolder();
 
-  Future<bool> hasSyncState({
-    required String source,
-    required String target,
-  });
+  Future<bool> hasSyncState({required String source, required String target});
 
   Future<SyncPlan> prepare({
     required String source,

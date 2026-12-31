@@ -33,6 +33,14 @@ meg. A betöltés az eredeti fájlnevet használja akkor is, ha a tárhelyszolg�
 - **Törlés** — a diasor eltávolítása
 - **Kapcsolás** — a diasor be-/kapcsolása (a kikapcsolt nem jelenik meg a nézetekben)
 
+### Szinkronizálás pendrive-val
+
+A diasorszerkesztő alján a **Szinkron** gomb nyitja meg a szinkronizálást.
+A **Számítógép mappa kiválasztása** (Androidon **Android mappa kiválasztása**)
+és a **Pendrive mappa kiválasztása** gomb alatt közvetlenül a kiválasztott
+mappa neve látható. Amíg nincs megadva mappa, a **Nincs kiválasztva** felirat
+jelenik meg.
+
 ### Akkordok a szöveges diákban
 
 Mobilon a szöveges dia szerkesztőjének eszköztára szükség esetén több sorba

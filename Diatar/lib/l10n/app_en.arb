@@ -1791,6 +1791,29 @@
   "picPlcLedBackward": "Backward direction",
   "songOrder": "Song order",
   "songOrderSlide": "Song order slide",
+  "syncComputerDevice": "Computer",
+  "syncAndroidDevice": "Android",
+  "syncUsbDevice": "USB drive",
+  "syncSelectFolder": "Select {device} folder",
+  "@syncSelectFolder": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "syncFolderNotSelected": "Not selected",
+  "syncDirectionRoute": "{source} → {target}",
+  "@syncDirectionRoute": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "customOrderEmbedImagesTitle": "Embed images?",
   "customOrderEmbedImagesMessage": "This slide list contains images. Embed them in the DIA file so it can be used without the original image files?",
   "customOrderEmbedImagesNo": "Do not embed",

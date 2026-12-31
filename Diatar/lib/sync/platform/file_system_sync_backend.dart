@@ -23,7 +23,7 @@ class FileSystemSyncBackend implements SyncBackend {
   _PreparedSync? _prepared;
 
   @override
-  String get localFolderName => 'Számítógép';
+  SyncLocalDevice get localDevice => SyncLocalDevice.computer;
 
   @override
   bool get supportsUsbEject => false;
