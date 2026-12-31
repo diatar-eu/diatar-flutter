@@ -15,6 +15,8 @@ extension ProjectionControlLabels on ProjectionControlAction {
     ProjectionControlAction.hideControlWindow => l10n.hideControlWindow,
     ProjectionControlAction.controlPhoto => l10n.controlPhotoView,
     ProjectionControlAction.projectionLock => l10n.projectionLock,
+    ProjectionControlAction.externalMicrophone =>
+      l10n.externalMicrophoneControl,
   };
 
   IconData icon({bool active = false}) => switch (this) {
@@ -30,6 +32,8 @@ extension ProjectionControlLabels on ProjectionControlAction {
       active ? Icons.photo : Icons.slideshow,
     ProjectionControlAction.projectionLock =>
       active ? Icons.lock : Icons.lock_open,
+    ProjectionControlAction.externalMicrophone =>
+      active ? Icons.mic : Icons.mic_off,
   };
 }
 
@@ -48,6 +52,8 @@ class ProjectionControls {
       ProjectionControlAction.hideControlWindow =>
         controller.desktopProjectorEnabled,
       ProjectionControlAction.controlPhoto => controller.hasAnyLoadedVersePhoto,
+      ProjectionControlAction.externalMicrophone =>
+        controller.supportsExternalMicrophone,
       _ => true,
     };
   }).toList();
@@ -69,13 +75,47 @@ class ProjectionControls {
     ProjectionControlAction.controlPhoto => controller.showPhotoInControl,
     ProjectionControlAction.projectionLock =>
       controller.settings.projectionLocked,
+    ProjectionControlAction.externalMicrophone =>
+      controller.externalMicrophoneEnabled,
   };
 
-  String tooltip(ProjectionControlAction action, AppLocalizations l10n) =>
-      action == ProjectionControlAction.projectionLock &&
-          controller.settings.projectionLocked
-      ? l10n.projectionUnlock
-      : action.label(l10n);
+  bool canActivate(ProjectionControlAction action) =>
+      action != ProjectionControlAction.externalMicrophone ||
+      (controller.supportsExternalMicrophone &&
+          controller.externalMicrophoneCommandsConfigured &&
+          !controller.externalMicrophoneSending);
+
+  IconData icon(ProjectionControlAction action) {
+    final active = isActive(action);
+    if (action == ProjectionControlAction.externalMicrophone &&
+        active == null) {
+      return Icons.mic_none;
+    }
+    return action.icon(active: active == true);
+  }
+
+  String tooltip(ProjectionControlAction action, AppLocalizations l10n) {
+    if (action == ProjectionControlAction.externalMicrophone) {
+      if (!controller.externalMicrophoneCommandsConfigured) {
+        return l10n.externalMicrophoneCommandsRequired;
+      }
+      if (controller.externalMicrophoneSending) {
+        return l10n.externalMicrophoneSending;
+      }
+      if (controller.externalMicrophoneCommandFailed) {
+        return l10n.externalMicrophoneCommandFailed;
+      }
+      return switch (controller.externalMicrophoneEnabled) {
+        true => l10n.externalMicrophoneOn,
+        false => l10n.externalMicrophoneOff,
+        null => l10n.externalMicrophoneUnknown,
+      };
+    }
+    return action == ProjectionControlAction.projectionLock &&
+            controller.settings.projectionLocked
+        ? l10n.projectionUnlock
+        : action.label(l10n);
+  }
 
   Future<void> activate(
     ProjectionControlAction action,
@@ -100,6 +140,8 @@ class ProjectionControls {
         controller.toggleControlPhotoView();
       case ProjectionControlAction.projectionLock:
         await controller.toggleProjectionLock();
+      case ProjectionControlAction.externalMicrophone:
+        if (canActivate(action)) await controller.toggleExternalMicrophone();
     }
   }
 }

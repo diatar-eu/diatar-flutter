@@ -1675,9 +1675,11 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
                 const SizedBox(width: 8),
                 _actionIconButton(
                   context,
-                  icon: action.icon(active: controls.isActive(action) == true),
+                  icon: controls.icon(action),
                   tooltip: controls.tooltip(action, l10n),
-                  onPressed: () => unawaited(controls.activate(action, l10n)),
+                  onPressed: controls.canActivate(action)
+                      ? () => unawaited(controls.activate(action, l10n))
+                      : null,
                   backgroundColor: controls.isActive(action) == true
                       ? (action == ProjectionControlAction.projectionLock
                                 ? const Color(0xFFF9A825)
@@ -1788,11 +1790,13 @@ class _DiatarHomePageState extends State<DiatarHomePage> {
             CheckedPopupMenuItem<ProjectionControlAction>(
               value: action,
               checked: active,
+              enabled: controls.canActivate(action),
               child: Text(action.label(l10n)),
             )
           else
             PopupMenuItem<ProjectionControlAction>(
               value: action,
+              enabled: controls.canActivate(action),
               child: Text(action.label(l10n)),
             ),
         const PopupMenuDivider(),
@@ -6027,7 +6031,7 @@ Widget _actionIconButton(
   IconData? icon,
   Widget? child,
   required String tooltip,
-  required VoidCallback onPressed,
+  required VoidCallback? onPressed,
   Color? backgroundColor,
   Color? foregroundColor,
   bool selected = false,

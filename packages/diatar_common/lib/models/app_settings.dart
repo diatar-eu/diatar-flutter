@@ -10,6 +10,7 @@ enum ProjectionControlAction {
   hideControlWindow,
   controlPhoto,
   projectionLock,
+  externalMicrophone,
 }
 
 enum CameraViewPlacement { floating, dockLeft, dockRight }
