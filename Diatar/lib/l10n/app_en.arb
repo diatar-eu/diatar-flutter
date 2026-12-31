@@ -619,8 +619,8 @@
   "borderRight": "Border R",
   "borderBottom": "Border B",
   "lineSpacing": "Line spacing",
-  "kottaScale": "Music notation scale",
-  "chordScale": "Chord scale",
+  "kottaScale": "Notation size",
+  "chordScale": "Chord size",
   "backgroundMode": "Background image mode",
   "bgModeCenter": "Center",
   "bgModeZoom": "Zoom",
@@ -1050,7 +1050,7 @@
       "user": {}
     }
   },
-  "settingsLocalNetworkTitle": "Local network, Miracast, Kántorszem",
+  "settingsLocalNetworkTitle": "Local network, Kántorszem, Miracast",
   "settingsLocalNetworkSubtitle": "TCP client: {status}, targets: {summary}",
   "@settingsLocalNetworkSubtitle": {
     "placeholders": {
@@ -1683,7 +1683,7 @@
   "onboardingNext": "Next",
   "onboardingDone": "Done",
   "settingsInternetDescription": "Internet relay via MQTT. Create a user, then share the QR code with the remote DiaVetito receiver.",
-  "settingsLocalNetworkDescription": "TCP/IP connection over your local network. Enter the projector's IP address and port.",
+  "settingsLocalNetworkDescription": "Settings for the local TCP/IP connection, Kántorszem, Miracast, and Wake on LAN.",
   "colorsDescription": "Customize projection colors: background, text, empty slide, and highlight.",
   "projectionSettingsDescription": "Font size, margins, chords, background image, alignment, and other projection parameters.",
   "settingsFilesDescription": "Import songbooks, DTZ scores, create and restore backups.",

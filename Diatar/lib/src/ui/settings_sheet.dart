@@ -143,6 +143,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   );
 
   late final TextEditingController _search;
+  late AppSettings _appliedSettings;
   late final TextEditingController _tcpTargets;
   late final TextEditingController _mqttUser;
 
@@ -250,6 +251,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     );
     _loadAppVersion();
     final AppSettings s = widget.initialSettings;
+    _appliedSettings = s;
     _search = TextEditingController();
     _tcpTargets = TextEditingController(text: s.tcpTargets.join('\n'));
     _mqttUser = TextEditingController(text: s.mqttUser);
@@ -444,10 +446,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     final String tcpSummary = tcpTargets.isEmpty
         ? l10n.tcpNoTargets
         : l10n.tcpTargetsCount(tcpTargets.length);
-    final List<String> wolTargets = _parseWolTargets(_wolTargets.text);
-    final String wolSummary = wolTargets.isEmpty
-        ? l10n.tcpNoTargets
-        : l10n.tcpTargetsCount(wolTargets.length);
     final String languageLabel = _appLanguage.trim().isEmpty
         ? l10n.languageSystem
         : _languageLabel(context, _appLanguage);
@@ -470,13 +468,8 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         !kIsWeb &&
         _matches(
           query,
-          '${l10n.settingsLocalNetworkTitle} helyi halozat network tcp ip port',
-        );
-    final bool showWol =
-        !kIsWeb &&
-        _matches(
-          query,
-          'wake on lan wol ebreszto kapcsolat mac broadcast port',
+          '${l10n.settingsLocalNetworkTitle} helyi halozat network tcp ip port '
+          '${l10n.settingsWolTitle} wol ebreszto kapcsolat mac broadcast port',
         );
     final bool showProjection = _matches(
       query,
@@ -545,19 +538,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
           ),
           onTap: _openLocalNetworkSettings,
           description: l10n.settingsLocalNetworkDescription,
-        ),
-      if (showWol)
-        _settingsTile(
-          leading: const Icon(Icons.offline_bolt),
-          title: Text(l10n.settingsWolTitle),
-          subtitle: Text(
-            l10n.settingsWolSubtitle(
-              _wolEnabled ? l10n.internetStatusOn : l10n.internetStatusOff,
-              wolSummary,
-            ),
-          ),
-          onTap: _openWakeOnLanSettings,
-          description: l10n.settingsWolDescription,
         ),
       if (showGeneral)
         _settingsTile(
@@ -1123,13 +1103,14 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       });
     }
 
-    final AppSettings relayDisabled = widget.initialSettings.copyWith(
+    final AppSettings relayDisabled = _appliedSettings.copyWith(
       internetRelayEnabled: false,
       mqttUser: senderUser,
       mqttPassword: '',
       mqttChannel: '1',
     );
     await widget.onApply(relayDisabled);
+    _appliedSettings = relayDisabled;
   }
 
   Future<void> _forgotPassword() async {
@@ -1614,13 +1595,17 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     final String originalTcpTargets = _tcpTargets.text;
     final bool originalShowCameraView = _showCameraView;
     final String? originalCameraTarget = _cameraTarget;
+    final bool originalWolEnabled = _wolEnabled;
+    final String originalWolTargets = _wolTargets.text;
+    final String originalWolBroadcastAddress = _wolBroadcastAddress.text;
+    final String originalWolPort = _wolPort.text;
 
     return _openSectionSheet(
       title: context.l10n.settingsLocalNetworkTitle,
       isDismissible: false,
       enableDrag: false,
       showCancelButton: true,
-      onConfirmClose: _applyNetworkSettings,
+      onConfirmClose: () => _applyNetworkSettings(includeWakeOnLan: true),
       onCancel: () {
         if (!mounted) {
           return;
@@ -1630,6 +1615,10 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
           _tcpTargets.text = originalTcpTargets;
           _showCameraView = originalShowCameraView;
           _cameraTarget = originalCameraTarget;
+          _wolEnabled = originalWolEnabled;
+          _wolTargets.text = originalWolTargets;
+          _wolBroadcastAddress.text = originalWolBroadcastAddress;
+          _wolPort.text = originalWolPort;
         });
       },
       builder: (BuildContext context, void Function(void Function()) setBoth) {
@@ -1702,103 +1691,60 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               ),
             ],
           ],
-          const MiracastSettings(),
+          const MiracastSettings(showDivider: true),
+          const Divider(),
+          ..._wakeOnLanSettings(context, setBoth),
         ];
       },
     );
   }
 
-  Future<void> _openWakeOnLanSettings() {
-    final bool originalWolEnabled = _wolEnabled;
-    final String originalWolTargets = _wolTargets.text;
-    final String originalWolBroadcastAddress = _wolBroadcastAddress.text;
-    final String originalWolPort = _wolPort.text;
-
-    return _openSectionSheet(
-      title: context.l10n.settingsWolTitle,
-      isDismissible: false,
-      enableDrag: false,
-      showCancelButton: true,
-      onConfirmClose: _applyWakeOnLanSettings,
-      onCancel: () {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _wolEnabled = originalWolEnabled;
-          _wolTargets.text = originalWolTargets;
-          _wolBroadcastAddress.text = originalWolBroadcastAddress;
-          _wolPort.text = originalWolPort;
-        });
-      },
-      builder: (BuildContext context, void Function(void Function()) setBoth) {
-        final l10n = context.l10n;
-        final ThemeData theme = Theme.of(context);
-        return <Widget>[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _wolEnabled,
-            onChanged: (bool v) => setBoth(() => _wolEnabled = v),
-            title: Text(l10n.wolEnabledTitle),
-            subtitle: Text(l10n.wolEnabledHint),
+  List<Widget> _wakeOnLanSettings(
+    BuildContext context,
+    void Function(void Function()) setBoth,
+  ) {
+    final l10n = context.l10n;
+    final ThemeData theme = Theme.of(context);
+    return <Widget>[
+      Text(l10n.settingsWolTitle, style: theme.textTheme.titleSmall),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _wolEnabled,
+        onChanged: (bool v) => setBoth(() => _wolEnabled = v),
+        title: Text(l10n.wolEnabledTitle),
+        subtitle: Text(l10n.wolEnabledHint),
+      ),
+      if (_wolEnabled) ...<Widget>[
+        const SizedBox(height: 8),
+        TextField(
+          controller: _wolTargets,
+          keyboardType: TextInputType.multiline,
+          minLines: 3,
+          maxLines: 8,
+          decoration: InputDecoration(
+            labelText: l10n.wolTargetsLabel,
+            hintText: l10n.wolTargetsHint,
+            hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
-          if (_wolEnabled) ...<Widget>[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _wolTargets,
-              keyboardType: TextInputType.multiline,
-              minLines: 3,
-              maxLines: 8,
-              decoration: InputDecoration(
-                labelText: l10n.wolTargetsLabel,
-                hintText: l10n.wolTargetsHint,
-                hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.wolTargetsHelp,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _wolBroadcastAddress,
-              decoration: InputDecoration(labelText: l10n.wolBroadcastLabel),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _wolPort,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: l10n.wolPortLabel),
-            ),
-          ],
-        ];
-      },
-    );
-  }
-
-  Future<bool> _applyWakeOnLanSettings() async {
-    final List<String> wolTargets = _parseWolTargets(_wolTargets.text);
-    final String broadcast = _wolBroadcastAddress.text.trim();
-    final int? port = int.tryParse(_wolPort.text.trim());
-    if (_wolEnabled) {
-      final String? error = _validateWolSettings(wolTargets, broadcast, port);
-      if (error != null) {
-        await showSettingsErrorDialog(context, error);
-        return false;
-      }
-    }
-    _wolTargets.text = wolTargets.join('\n');
-    final AppSettings updated = widget.initialSettings.copyWith(
-      wolEnabled: _wolEnabled,
-      wolTargets: wolTargets,
-      wolBroadcastAddress: broadcast.isEmpty
-          ? widget.initialSettings.wolBroadcastAddress
-          : broadcast,
-      wolPort: port ?? widget.initialSettings.wolPort,
-    );
-
-    return _applySettingsSafely(updated);
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.wolTargetsHelp,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _wolBroadcastAddress,
+          decoration: InputDecoration(labelText: l10n.wolBroadcastLabel),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _wolPort,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: l10n.wolPortLabel),
+        ),
+      ],
+    ];
   }
 
   String? _validateWolSettings(
@@ -1824,7 +1770,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     return null;
   }
 
-  Future<bool> _applyNetworkSettings() async {
+  Future<bool> _applyNetworkSettings({bool includeWakeOnLan = false}) async {
     final String mqttUser = _mqttUser.text.trim();
     final String mqttPassword = _resolveMqttPassword(mqttUser);
     final List<String> tcpTargets = kIsWeb
@@ -1838,18 +1784,16 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       await showSettingsErrorDialog(context, tcpError);
       return false;
     }
-    _tcpTargets.text = tcpTargets.join('\n');
-
     final String? cameraTarget =
         _cameraTarget != null && tcpTargets.contains(_cameraTarget)
         ? _cameraTarget
         : (tcpTargets.isEmpty ? null : tcpTargets.first);
 
     final int firstPort = localNetworkEnabled
-        ? (_firstPortFromTargets(tcpTargets) ?? widget.initialSettings.port)
-        : widget.initialSettings.port;
+        ? (_firstPortFromTargets(tcpTargets) ?? _appliedSettings.port)
+        : _appliedSettings.port;
 
-    final AppSettings updated = widget.initialSettings.copyWith(
+    AppSettings updated = _appliedSettings.copyWith(
       port: firstPort,
       tcpClientEnabled: localNetworkEnabled,
       tcpTargets: tcpTargets,
@@ -1861,7 +1805,37 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       mqttChannel: '1',
     );
 
-    return _applySettingsSafely(updated);
+    final wolTargets = includeWakeOnLan
+        ? _parseWolTargets(_wolTargets.text)
+        : const <String>[];
+    if (includeWakeOnLan) {
+      final broadcast = _wolBroadcastAddress.text.trim();
+      final port = int.tryParse(_wolPort.text.trim());
+      if (_wolEnabled) {
+        final error = _validateWolSettings(wolTargets, broadcast, port);
+        if (error != null) {
+          await showSettingsErrorDialog(context, error);
+          return false;
+        }
+      }
+      updated = updated.copyWith(
+        wolEnabled: _wolEnabled,
+        wolTargets: wolTargets,
+        wolBroadcastAddress: broadcast.isEmpty
+            ? _appliedSettings.wolBroadcastAddress
+            : broadcast,
+        wolPort: port ?? _appliedSettings.wolPort,
+      );
+    }
+
+    final applied = await _applySettingsSafely(updated);
+    if (applied && mounted) {
+      _tcpTargets.text = tcpTargets.join('\n');
+      if (includeWakeOnLan) {
+        _wolTargets.text = wolTargets.join('\n');
+      }
+    }
+    return applied;
   }
 
   Future<void> _openApiKeysSettings() {
@@ -1898,7 +1872,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   }
 
   Future<bool> _applyApiKeysSettings() {
-    final AppSettings updated = widget.initialSettings.copyWith(
+    final AppSettings updated = _appliedSettings.copyWith(
       szentirasApiKey: _szentirasApiKey.text.trim(),
     );
 
@@ -1950,15 +1924,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
         value: _projUseAkkord,
         onChanged: (bool v) => setBoth(() => _projUseAkkord = v),
         title: Text(l10n.showChords),
-      ),
-      DropdownButtonFormField<int>(
-        initialValue: _projAkkordArany,
-        decoration: InputDecoration(labelText: l10n.chordScale),
-        items: List<DropdownMenuItem<int>>.generate(20, (int i) {
-          final int value = (i + 1) * 10;
-          return DropdownMenuItem<int>(value: value, child: Text('$value%'));
-        }),
-        onChanged: (int? v) => setBoth(() => _projAkkordArany = v ?? 100),
       ),
       const SizedBox(height: 8),
       Text(
@@ -2112,7 +2077,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       showCancelButton: sectionOnly,
       onConfirmClose: sectionOnly
           ? () => _applySettingsSafely(
-              widget.initialSettings.copyWith(
+              _appliedSettings.copyWith(
                 projectionControlButtons: Set.unmodifiable(
                   _projectionControlButtons,
                 ),
@@ -2296,7 +2261,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   }
 
   Future<bool> _applyExternalCommandSettings() {
-    final AppSettings updated = widget.initialSettings.copyWith(
+    final AppSettings updated = _appliedSettings.copyWith(
       externalCommandOnStart: _externalCommandOnStart.text.trim(),
       externalCommandOnExit: _externalCommandOnExit.text.trim(),
       externalCommandOnProjectionOn: _externalCommandOnProjectionOn.text.trim(),
@@ -4056,66 +4021,8 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               _projectionNumberField(l10n.projectionMarginBottom, _projBorderB),
             ],
           ),
-          DropdownButtonFormField<int>(
-            initialValue: _projSpacingStep,
-            decoration: InputDecoration(labelText: l10n.lineSpacing),
-            items: List<DropdownMenuItem<int>>.generate(
-              11,
-              (int i) => DropdownMenuItem<int>(
-                value: i,
-                child: Text('${100 + i * 10}%'),
-              ),
-            ),
-            onChanged: (int? v) => setBoth(() => _projSpacingStep = v ?? 0),
-          ),
-          DropdownButtonFormField<int>(
-            initialValue: _projKottaArany,
-            decoration: InputDecoration(labelText: l10n.kottaScale),
-            items: List<DropdownMenuItem<int>>.generate(20, (int i) {
-              final int value = (i + 1) * 10;
-              return DropdownMenuItem<int>(
-                value: value,
-                child: Text('$value%'),
-              );
-            }),
-            onChanged: (int? v) => setBoth(() => _projKottaArany = v ?? 100),
-          ),
-          DropdownButtonFormField<int>(
-            initialValue: _projBgMode,
-            decoration: InputDecoration(labelText: l10n.backgroundMode),
-            items: <DropdownMenuItem<int>>[
-              DropdownMenuItem<int>(value: 0, child: Text(l10n.bgModeCenter)),
-              DropdownMenuItem<int>(value: 1, child: Text(l10n.bgModeZoom)),
-              DropdownMenuItem<int>(value: 2, child: Text(l10n.bgModeFull)),
-              DropdownMenuItem<int>(value: 3, child: Text(l10n.bgModeCascade)),
-              DropdownMenuItem<int>(value: 4, child: Text(l10n.bgModeMirror)),
-            ],
-            onChanged: (int? v) => setBoth(() => _projBgMode = v ?? 0),
-          ),
-          DropdownButtonFormField<int>(
-            initialValue: _projBackTrans,
-            decoration: InputDecoration(labelText: l10n.backgroundOpacity),
-            items: List<DropdownMenuItem<int>>.generate(11, (int i) {
-              final int value = i * 10;
-              return DropdownMenuItem<int>(
-                value: value,
-                child: Text('$value%'),
-              );
-            }),
-            onChanged: (int? v) => setBoth(() => _projBackTrans = v ?? 0),
-          ),
-          DropdownButtonFormField<int>(
-            initialValue: _projBlankTrans,
-            decoration: InputDecoration(labelText: l10n.blankOpacity),
-            items: List<DropdownMenuItem<int>>.generate(11, (int i) {
-              final int value = i * 10;
-              return DropdownMenuItem<int>(
-                value: value,
-                child: Text('$value%'),
-              );
-            }),
-            onChanged: (int? v) => setBoth(() => _projBlankTrans = v ?? 0),
-          ),
+          const SizedBox(height: 12),
+          _projectionDropdownRows(context, setBoth),
           if (_isDesktopPlatform()) ...<Widget>[
             ListenableBuilder(
               listenable: MiracastSession.instance,
@@ -4373,8 +4280,8 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       return;
     }
     final int firstPort = localNetworkEnabled
-        ? (_firstPortFromTargets(tcpTargets) ?? widget.initialSettings.port)
-        : widget.initialSettings.port;
+        ? (_firstPortFromTargets(tcpTargets) ?? _appliedSettings.port)
+        : _appliedSettings.port;
 
     final conflicts = desktopHotkeyConflicts(
       actionHotkeys: _desktopActionHotkeys,
@@ -4416,7 +4323,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       return;
     }
 
-    final AppSettings updated = widget.initialSettings.copyWith(
+    final AppSettings updated = _appliedSettings.copyWith(
       port: firstPort,
       tcpClientEnabled: localNetworkEnabled,
       tcpTargets: tcpTargets,
@@ -4533,11 +4440,11 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
   Future<bool> _applySettingsSafely(AppSettings updated) async {
     try {
       final session = MiracastSession.instance;
-      await widget.onApply(
-        session.isAndroid && session.available
-            ? updated.copyWith(androidExternalDisplayEnabled: session.enabled)
-            : updated,
-      );
+      final settings = session.isAndroid && session.available
+          ? updated.copyWith(androidExternalDisplayEnabled: session.enabled)
+          : updated;
+      await widget.onApply(settings);
+      _appliedSettings = settings;
       return true;
     } catch (error, stackTrace) {
       debugPrint('Settings apply failed: $error');
@@ -4617,6 +4524,122 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       return null;
     }
     return int.tryParse(first.substring(split + 1).trim());
+  }
+
+  Widget _projectionDropdownRows(
+    BuildContext context,
+    void Function(void Function()) setBoth,
+  ) {
+    final l10n = context.l10n;
+    final labelStyle = Theme.of(context).textTheme.bodySmall;
+    final scales = {
+      for (int value = 10; value <= 200; value += 10) value: '$value%',
+    };
+    final opacity = {
+      for (int value = 0; value <= 100; value += 10) value: '$value%',
+    };
+
+    Widget row(
+      List<(String, int, Map<int, String>, ValueChanged<int>)> fields,
+    ) {
+      return Table(
+        children: <TableRow>[
+          TableRow(
+            children: [
+              for (final (label, _, _, _) in fields)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(label, style: labelStyle),
+                ),
+            ],
+          ),
+          TableRow(
+            children: [
+              for (final (label, value, options, update) in fields)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Semantics(
+                    label: label,
+                    child: DropdownButton<int>(
+                      value: value,
+                      isExpanded: true,
+                      menuWidth: 160,
+                      items: [
+                        for (final option in options.entries)
+                          DropdownMenuItem(
+                            value: option.key,
+                            child: Text(
+                              option.value,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (int? selected) {
+                        if (selected != null) setBoth(() => update(selected));
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: Column(
+        children: [
+          row([
+            (
+              l10n.lineSpacing,
+              _projSpacingStep,
+              {for (int i = 0; i <= 10; i++) i: '${100 + i * 10}%'},
+              (v) => _projSpacingStep = v,
+            ),
+            (
+              l10n.kottaScale,
+              _projKottaArany,
+              scales,
+              (v) => _projKottaArany = v,
+            ),
+            (
+              l10n.chordScale,
+              _projAkkordArany,
+              scales,
+              (v) => _projAkkordArany = v,
+            ),
+          ]),
+          const SizedBox(height: 8),
+          row([
+            (
+              l10n.backgroundOpacity,
+              _projBackTrans,
+              opacity,
+              (v) => _projBackTrans = v,
+            ),
+            (
+              l10n.blankOpacity,
+              _projBlankTrans,
+              opacity,
+              (v) => _projBlankTrans = v,
+            ),
+            (
+              l10n.backgroundMode,
+              _projBgMode,
+              {
+                0: l10n.bgModeCenter,
+                1: l10n.bgModeZoom,
+                2: l10n.bgModeFull,
+                3: l10n.bgModeCascade,
+                4: l10n.bgModeMirror,
+              },
+              (v) => _projBgMode = v,
+            ),
+          ]),
+        ],
+      ),
+    );
   }
 
   Widget _projectionNumberField(

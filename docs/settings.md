@@ -130,11 +130,13 @@ amikor a vezérlőablak rejtve van.
   a beállítást; a kulcsot a megszokott módon kell elmenteni. Ugyanez a tesztgomb
   a Szentírás beillesztésekor megjelenő kulcsbekérő ablakban is elérhető.
 
-## Helyi háló, Miracast, Kántorszem
+## Helyi háló, Kántorszem, Miracast
 
 - **TCP kliens** — be/ki kapcsoló
 - **Célpontok** — IP cím és port lista (soronként)
+- **Kántorszem** — a távoli kamera megjelenítése és forrásának kiválasztása
 - **Miracast** — engedélyezés, csatlakozás és leválasztás a támogatott rendszereken. [Miracast-vetítés](projection.md#vetites-miracast-kijelzore)
+- **Wake on LAN** — a szakasz végén állítható be a célgépek ébresztése
 
 ## Színek
 
@@ -149,12 +151,11 @@ amikor a vezérlőablak rejtve van.
 - **Cím méret** — cím betűmérete px-ben
 - **Bal behúzás** — a betűméret és a címméret mellett állítható be
 - **Margók** — a **Bal**, **Jobb**, **Felső** és **Alsó** mező értéke pixelben
-- **Sorköz** — a sorköz mérete
-- **Kotta méret arány** — a kotta méretezése
-- **Háttér mód** — Center, Zoom, Full, Cascade, Mirror
+- **Sorköz**, **Kotta méret**, **Akkord méret** — egymás mellett állíthatók be
+- **Háttér átlátszóság**, **Háttérkép átlátszóság**, **Háttérkép mód** — a következő sorban állíthatók be
 - **Automatikus méretezés** — a szöveg automatikus igazítása
 - **Vízszintes/függőleges középre igazítás**
-- **Akkordok** — megjelenítés, méretezés, jelölésmód és opcionális jelek
+- **Akkordok** — megjelenítés, jelölésmód és opcionális jelek
 - **Szókiemelés** — kulcsszó kiemelés a vetítés közben
 - **Félkövér szöveg**
 
@@ -171,7 +172,7 @@ szövegrészhez tartozó hangcsoporton belül a hangfejek összeérhetnek,
 a következő szövegrész hangcsoportja előtt viszont legalább egy hangfejnyi
 hely marad. A hosszabb szöveg helyigénye ezen felül is érvényesül.
 A kulcsok és ütemjelek után a dalszöveg is beljebb
-kezdődik. A **Kotta méret arány** nagyobb betűméretnél is
+kezdődik. A **Kotta méret** nagyobb betűméretnél is
 arányosan változtatja a kottát, a szöveg betűmagasságából kiindulva.
 
 Az ütemvonalak mindig a kódolásban megadott helyükön jelennek meg:

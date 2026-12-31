@@ -619,9 +619,9 @@
   "borderRight": "Border R",
   "borderBottom": "Border B",
   "lineSpacing": "Sorköz",
-  "kottaScale": "Kotta méret arány",
-  "chordScale": "Akkord méret arány",
-  "backgroundMode": "Háttér kép mód",
+  "kottaScale": "Kotta méret",
+  "chordScale": "Akkord méret",
+  "backgroundMode": "Háttérkép mód",
   "bgModeCenter": "Középre",
   "bgModeZoom": "Arányosan",
   "bgModeFull": "Kitöltve",
@@ -1050,7 +1050,7 @@
       "user": {}
     }
   },
-  "settingsLocalNetworkTitle": "Helyi háló, Miracast, Kántorszem",
+  "settingsLocalNetworkTitle": "Helyi háló, Kántorszem, Miracast",
   "settingsLocalNetworkSubtitle": "TCP kliens: {status}, célpontok: {summary}",
   "@settingsLocalNetworkSubtitle": {
     "placeholders": {
@@ -1684,7 +1684,7 @@
   "onboardingNext": "Tovább",
   "onboardingDone": "Kész",
   "settingsInternetDescription": "Internetes közvetítés MQTT protokollal. Hozz létre felhasználót, majd oszd meg a QR-kódot a távoli DiaVetítővel.",
-  "settingsLocalNetworkDescription": "TCP/IP kapcsolat helyi hálózaton. Add meg a vetítő IP-címét és portját.",
+  "settingsLocalNetworkDescription": "Helyi TCP/IP kapcsolat, Kántorszem, Miracast és Wake on LAN beállításai.",
   "colorsDescription": "A vetített diák színeinek testreszabása: háttér, szöveg, üres dia és kiemelés.",
   "projectionSettingsDescription": "Betűméret, margók, akkordok, háttérkép és egyéb vetítési paraméterek beállítása.",
   "settingsFilesDescription": "Énektárak importálása, DTZ kották, biztonsági mentés készítése és visszaállítása.",

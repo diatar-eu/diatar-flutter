@@ -56,7 +56,9 @@ class MiracastStatusButton extends StatelessWidget {
 }
 
 class MiracastSettings extends StatelessWidget {
-  const MiracastSettings({super.key});
+  const MiracastSettings({super.key, this.showDivider = false});
+
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,7 @@ class MiracastSettings extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (showDivider) const Divider(),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.miracastEnabled),

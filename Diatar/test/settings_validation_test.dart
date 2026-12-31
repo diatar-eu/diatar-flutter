@@ -92,7 +92,6 @@ void main() {
         [
           l10n.settingsInternetTitle,
           l10n.settingsLocalNetworkTitle,
-          l10n.settingsWolTitle,
           l10n.settingsGeneralTitle,
           l10n.projectionSettingsTitle,
           l10n.settingsFilesTitle,
@@ -147,6 +146,20 @@ void main() {
     );
     expect(find.text(l10n.showChords), findsOneWidget);
     expect(find.text(l10n.chordNotationLabel), findsOneWidget);
+
+    final dropdowns = find.byType(DropdownButton<int>);
+    expect(dropdowns, findsNWidgets(6));
+    final positions = List.generate(
+      6,
+      (index) => tester.getTopLeft(dropdowns.at(index)),
+    );
+    for (final start in [0, 3]) {
+      expect(positions[start + 1].dy, positions[start].dy);
+      expect(positions[start + 2].dy, positions[start].dy);
+      expect(positions[start + 1].dx, greaterThan(positions[start].dx));
+      expect(positions[start + 2].dx, greaterThan(positions[start + 1].dx));
+    }
+    expect(positions[3].dy, greaterThan(positions[0].dy));
   });
 
   testWidgets('system actions contains diagnostics and reloads songbooks', (
@@ -310,31 +323,50 @@ void main() {
   testWidgets('Wake on LAN validation appears above its settings section', (
     tester,
   ) async {
-    int saves = 0;
+    final saves = <AppSettings>[];
     await _openSettings(
       tester,
-      settings: const AppSettings(tcpClientEnabled: false, wolEnabled: true),
-      onApply: (_) async {
-        saves++;
-      },
+      settings: const AppSettings(
+        tcpClientEnabled: true,
+        tcpTargets: ['projector:1024'],
+        wolEnabled: true,
+      ),
+      onApply: (value) async => saves.add(value),
     );
-    await tester.scrollUntilVisible(
-      find.text(l10n.settingsWolTitle),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await _press(tester, l10n.settingsWolTitle);
+    await tester.enterText(find.byType(TextField), l10n.settingsWolTitle);
+    await tester.pumpAndSettle();
+    await _press(tester, l10n.settingsLocalNetworkTitle);
+    final tcpField = find.widgetWithText(TextField, l10n.tcpTargetsLabel);
+    await tester.enterText(tcpField, 'display:2048');
     await _press(tester, l10n.ok);
 
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text(l10n.wolNoTargets), findsOneWidget);
-    expect(saves, 0);
+    expect(saves, isEmpty);
     await _press(tester, l10n.ok);
-    expect(
-      find.widgetWithText(TextField, l10n.wolTargetsLabel),
-      findsOneWidget,
-    );
+    final wolField = find.widgetWithText(TextField, l10n.wolTargetsLabel);
+    expect(wolField, findsOneWidget);
+    expect(tester.widget<TextField>(tcpField).controller!.text, 'display:2048');
     expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.ensureVisible(wolField);
+    await tester.enterText(wolField, '00:11:22:33:44:55');
+    await _press(tester, l10n.ok);
+    expect(saves.single.tcpTargets, ['display:2048']);
+    expect(saves.single.wolTargets, ['00:11:22:33:44:55']);
+
+    await _press(tester, l10n.settingsLocalNetworkTitle);
+    await tester.ensureVisible(wolField);
+    await tester.enterText(wolField, '00:11:22:33:44:66');
+    await _press(tester, l10n.cancel);
+    await _press(tester, l10n.settingsLocalNetworkTitle);
+    expect(
+      tester.widget<TextField>(wolField).controller!.text,
+      '00:11:22:33:44:55',
+    );
+    await _press(tester, l10n.cancel);
+    await _press(tester, l10n.save);
+    expect(saves.last.wolTargets, ['00:11:22:33:44:55']);
   });
 
   for (final bool picPlcFailure in <bool>[false, true]) {
