@@ -52,7 +52,10 @@ void main() {
     const audio = MethodChannel('xyz.luan/audioplayers');
     const zipPicker = MethodChannel('diatar.eu/zip_import');
     messenger.setMockMethodCallHandler(audio, (_) async => null);
-    messenger.setMockMethodCallHandler(zipPicker, (_) async => 'annual.zip');
+    const stagedPath = '/data/user/0/diatar.eu/cache/dtz_import_42.zip';
+    messenger.setMockMethodCallHandler(zipPicker, (_) async {
+      return {'path': stagedPath, 'name': 'annual.zip'};
+    });
     addTearDown(() => messenger.setMockMethodCallHandler(audio, null));
     addTearDown(() => messenger.setMockMethodCallHandler(zipPicker, null));
 
@@ -77,7 +80,7 @@ void main() {
     await tester.tap(find.text(l10n.zsolozsmaImportZip));
     await tester.pumpAndSettle();
 
-    expect(controller.importedPath, 'annual.zip');
+    expect(controller.importedPath, stagedPath);
     expect(controller.loadedDate?.year, 2025);
     expect(find.text('Imported prayer'), findsOneWidget);
     expect(find.text(l10n.zsolozsmaLoadFailed), findsNothing);

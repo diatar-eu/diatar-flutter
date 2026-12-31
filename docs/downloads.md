@@ -243,7 +243,7 @@ ezért a javításhoz nem szükséges újra letölteni őket.
 
 A **Beállítások → Fájlok** szakaszban:
 - **Exportálás** — a teljes Diatár adatmappa ZIP-be mentése
-- **Importálás** — korábban mentett biztonsági mentés visszaállítása. Androidon a kiválasztott ZIP átmenetileg a készülék tárhelyére kerül. A visszaállításhoz legyen hely az ideiglenes ZIP-nek és a kibontott fájloknak is.
+- **Importálás** — korábban mentett biztonsági mentés visszaállítása. Androidon a kiválasztott ZIP átmenetileg a készülék tárhelyére kerül, a folyamatjelző pedig az eredeti fájlnevet mutatja. A visszaállításhoz legyen hely az ideiglenes ZIP-nek és a kibontott fájloknak is.
 - Konfliktus esetén felülírás vagy mellőzés választható
 
 ### iPhone és iPad
