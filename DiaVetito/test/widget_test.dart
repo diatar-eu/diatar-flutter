@@ -73,6 +73,7 @@ void main() {
       AppSettings? appliedSettings;
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('hu'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
@@ -108,7 +109,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'hoz');
+      final channel = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText == 'Csatorna név',
+      );
+      await tester.enterText(channel, 'hoz');
       await tester.pump();
 
       expect(find.text('Hoze'), findsOneWidget);
@@ -117,6 +123,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Érvénytelen csatorna név'), findsOneWidget);
       expect(appliedSettings, isNull);
     });
 

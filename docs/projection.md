@@ -61,16 +61,16 @@ MQTT-vel a fogadó másik hálózaton vagy böngészőben is működhet.
 Mindkét eszközön internetkapcsolat szükséges.
 
 1. A Diatár **Beállítások → Internet** szakaszában regisztrálj a
-   **Felhasználói műveletek** alatt, ha még nincs fiókod. Add meg a
-   felhasználónevet és a jelszót, kapcsold be az **Internetes közvetítés**
-   kapcsolót, és mentsd a beállítást.
+   **Felhasználói műveletek (API)** alatt, ha még nincs csatornád.
+   Kapcsold be az **Internetes közvetítés** kapcsolót, töltsd ki a
+   **Csatorna név** és a **Jelszó** mezőt, majd mentsd a beállítást.
 2. A DiaVetítő **Beállítások → Internet** részében kapcsold be az
-   internetes közvetítést, és a **Küldő** mezőben add meg vagy válaszd ki a
-   Diatár felhasználónevét. A küldő jelszavát nem kell a fogadón megadni.
+   internetes közvetítést, és a **Csatorna név** mezőben add meg vagy
+   válaszd ki a Diatárban megadott csatornát. A jelszót nem kell a fogadón megadni.
    Térj vissza a beállítások főoldalára, és mentsd a módosítást.
 3. A Diatárban nyomd meg a **Vetítés BE** gombot.
 
-A Diatár **QR-kód** gombja a beállított küldőhöz tartozó webes DiaVetítő
+A Diatár **QR-kód** gombja a beállított csatornához tartozó webes DiaVetítő
 hivatkozását mutatja. Olvasd be a fogadó eszköz kamerájával a webes
 alkalmazás megnyitásához, vagy használd a telepített DiaVetítő
 **QR beolvasás** gombját Androidon, iPhone-on vagy iPaden.
@@ -88,7 +88,7 @@ verziófelirata nem a vetített dia címméretét követi.
 
 A Diatár és a DiaVetítő megszakadt internetes kapcsolat esetén 5 másodperc
 múlva friss MQTT-kapcsolattal próbálkozik. A DiaVetítő újra feliratkozik a
-kiválasztott felhasználó közvetítésére, a Diatár pedig újraküldi az aktuális
+kiválasztott csatorna közvetítésére, a Diatár pedig újraküldi az aktuális
 vetítési állapotot, diát és háttérképet. A sikertelen kapcsolódási kísérlet
 legfeljebb 30 másodpercig tart, utána a próbálkozás ismétlődik.
 
@@ -148,7 +148,7 @@ Apple TV-n a külön fájlba mentés nem érhető el.
 A napló időpontokat, alkalmazás- és rendszerverziót, az alkalmazás
 háttérbe kerülését és visszatérését, valamint az MQTT-kapcsolódások,
 hibatípusok, életjelválaszok és újrapróbálkozások műszaki adatait tartalmazza.
-Jelszót, felhasználónevet, hálózati címet, MQTT-topikot, vetített szöveget
+Jelszót, csatorna nevet, hálózati címet, MQTT-topikot, vetített szöveget
 vagy képet nem rögzít; a nyers hibaüzenetek helyett csak hibatípust tárol.
 Semmit nem tölt fel automatikusan.
 

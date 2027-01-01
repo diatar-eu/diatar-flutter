@@ -462,7 +462,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             defaultTargetPlatform == TargetPlatform.linux);
     final bool showInternet = _matches(
       query,
-      'internet mqtt kozvetites felhasznalo user',
+      'internet mqtt kozvetites felhasznalo user ${l10n.userFieldUsername}',
     );
     final bool showLan =
         !kIsWeb &&
@@ -846,6 +846,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
             onChanged: (_) => setBoth(() {}),
             decoration: InputDecoration(labelText: l10n.userFieldUsername),
           ),
+          _buildMqttPasswordField(context, l10n, setBoth),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
           const SizedBox(height: 8),
           SelectableText(
             _internetRelayUrl,
@@ -865,7 +868,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               ),
             ],
           ),
-          _buildMqttPasswordField(context, l10n, setBoth),
           const SizedBox(height: 10),
           const Divider(height: 1),
           const SizedBox(height: 10),
@@ -941,9 +943,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
           obscureText: true,
           onChanged: (_) => setBoth(() {}),
           decoration: InputDecoration(
-            labelText: pendingNew
-                ? l10n.userFieldNewPassword
-                : l10n.userFieldPassword,
+            labelText: l10n.userFieldPassword,
             helperText: l10n.internetPasswordStoredHint,
           ),
         ),
@@ -1042,7 +1042,9 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
     final String username = input.username;
     final String password = input.password;
     if (username.isEmpty || password.isEmpty) {
-      await _showInternetResultDialog(l10n.userActionValidationRequiredFields);
+      await _showInternetResultDialog(
+        l10n.userActionValidationRequiredDeleteFields,
+      );
       return;
     }
 

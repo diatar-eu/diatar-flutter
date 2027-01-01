@@ -111,6 +111,69 @@ void main() {
     }),
   );
 
+  testWidgets('internet settings separate login, sharing and actions', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _openSettings(
+      tester,
+      settings: const AppSettings(
+        tcpClientEnabled: false,
+        internetRelayEnabled: true,
+        mqttUser: 'test-channel',
+        mqttPassword: 'stored-password',
+      ),
+    );
+    await _press(tester, l10n.settingsInternetTitle);
+
+    Finder field(String label) => find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
+    );
+
+    final relaySwitch = find.widgetWithText(
+      SwitchListTile,
+      l10n.internetRelaySwitchTitle,
+    );
+    final section = find.ancestor(
+      of: relaySwitch,
+      matching: find.byType(SingleChildScrollView),
+    );
+    Finder inSection(Type type) =>
+        find.descendant(of: section, matching: find.byType(type));
+
+    final dividers = inSection(Divider);
+    expect(dividers, findsNWidgets(2));
+    final password = field(l10n.userFieldPassword);
+    final login = [
+      relaySwitch,
+      field('Csatorna név'),
+      password,
+      find.text(l10n.internetPasswordRemove),
+    ];
+    final sectionsInOrder = [
+      ...login,
+      dividers.first,
+      inSection(SelectableText),
+      find.text(l10n.internetRelayQrButton),
+      dividers.last,
+      find.text(l10n.internetUserActionsTitle),
+      find.text('Csatorna törlése'),
+    ];
+    final tops = sectionsInOrder.map((item) {
+      expect(item, findsOneWidget);
+      return tester.getTopLeft(item).dy;
+    }).toList();
+    for (int i = 1; i < tops.length; i++) {
+      expect(tops[i], greaterThan(tops[i - 1]));
+    }
+
+    await tester.enterText(password, 'a');
+    await tester.pumpAndSettle();
+    expect(password, findsOneWidget);
+    expect(field(l10n.userFieldNewPassword), findsNothing);
+  });
+
   testWidgets('projection groups compact fields and chord options', (
     tester,
   ) async {

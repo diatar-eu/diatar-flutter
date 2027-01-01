@@ -135,10 +135,15 @@ amikor a vezérlőablak rejtve van.
 
 ## Internet
 
-Itt kapcsolható be az [internetes közvetítés](projection.md#internetes-kozvetites-mqtt),
-adható meg az MQTT-felhasználónév és -jelszó, és nyitható meg a fogadó
-alkalmazáshoz tartozó **QR-kód**. A **Felhasználói műveletek** alatt találod
-a regisztrációt, a fiókadatok és a jelszó módosítását, illetve a fiók törlését.
+Az [internetes közvetítés](projection.md#internetes-kozvetites-mqtt)
+beállításai három részre oszlanak:
+
+1. Felül kapcsolhatod be a közvetítést, és itt találod a **Csatorna név**
+   és a **Jelszó** mezőt, valamint a tárolt jelszó eltávolítását.
+2. Középen a webes DiaVetítő megnyitási linkje és **QR-kód** gombja segíti
+   a fogadó beállítását.
+3. A **Felhasználói műveletek (API)** alatt találod a regisztrációt,
+   az e-mail-cím és a jelszó módosítását, valamint a **Csatorna törlése** gombot.
 
 ## API kulcsok
 

@@ -224,7 +224,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
         : l10n.valueOff;
     final bool showInternet = _matches(
       query,
-      l10n.settingsSearchKeywordsInternet,
+      '${l10n.settingsSearchKeywordsInternet} ${l10n.senderLabel}',
     );
     final bool showLan = _matches(query, l10n.settingsSearchKeywordsLan);
     final bool showProjectionImage = _matches(
