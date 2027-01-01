@@ -111,8 +111,10 @@ A kapcsoló azonnal érvényes, a beállítások ablakának külön mentése né
    ha lehet, a küldő és a fogadó oldalon is.
 2. Hagyd bekapcsolva a hiba megismétlődéséig. Jegyezd fel, mikor történt,
    és mi látszott a képernyőn.
-3. Válaszd ugyanitt a **Napló mentése** gombot. Windows, Linux, macOS és
-   Android alatt válaszd ki, hová kerüljön a `diatar-diagnostics.txt` fájl.
+3. Válaszd ugyanitt a **Napló mentése** gombot. Windows, macOS, Android és
+   hagyományos Linux alatt válaszd ki, hová kerüljön a `diatar-diagnostics.txt`
+   fájl. Flatpak alatt a gomb fájlválasztó nélkül frissíti az automatikus
+   példányt, majd egy **OK** gombbal bezárható ablak mutatja a pontos útvonalat.
    iPhone-on és iPaden a fájl a **Fájlok** alkalmazásban jelenik meg (lásd
    lent), weben a böngésző letölti. A fájlt utána csatolhatod a hibaleíráshoz.
 4. A vizsgálat után kikapcsolhatod a naplózást. A korábbi feljegyzések

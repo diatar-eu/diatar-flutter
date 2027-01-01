@@ -4,20 +4,37 @@ import 'package:path_provider/path_provider.dart';
 
 import 'diagnostic_file_name.dart';
 
+String? flatpakDiagnosticFilePath(String appDirectory) =>
+    Platform.isLinux &&
+        (Platform.environment['FLATPAK_ID']?.isNotEmpty ?? false)
+    ? linuxDiagnosticFilePath(appDirectory, Platform.environment)
+    : null;
+
+String? linuxDiagnosticFilePath(
+  String appDirectory,
+  Map<String, String> environment,
+) {
+  final String? configured = environment['XDG_DATA_HOME'];
+  final String? home = environment['HOME'];
+  final String? base = configured != null && configured.startsWith('/')
+      ? configured
+      : home == null
+      ? null
+      : '$home/.local/share';
+  return base == null ? null : '$base/$appDirectory/logs/$diagnosticFileName';
+}
+
 Future<void> updateDiagnosticFile(String appDirectory, String? text) async {
   final Directory? directory;
   if (Platform.isWindows) {
     final String? base = Platform.environment['LOCALAPPDATA'];
     directory = base == null ? null : Directory('$base\\$appDirectory\\Logs');
   } else if (Platform.isLinux) {
-    final String? configured = Platform.environment['XDG_DATA_HOME'];
-    final String? home = Platform.environment['HOME'];
-    final String? base = configured != null && configured.startsWith('/')
-        ? configured
-        : home == null
-        ? null
-        : '$home/.local/share';
-    directory = base == null ? null : Directory('$base/$appDirectory/logs');
+    final String? path = linuxDiagnosticFilePath(
+      appDirectory,
+      Platform.environment,
+    );
+    directory = path == null ? null : File(path).parent;
   } else if (Platform.isMacOS) {
     final Directory library = await getLibraryDirectory();
     directory = Directory('${library.path}/Logs');

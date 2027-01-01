@@ -2314,6 +2314,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
               hint: l10n.diagnosticsHint,
               save: l10n.diagnosticsSave,
               saved: l10n.diagnosticsSaved,
+              savedTo: l10n.diagnosticsSavedTo,
               clear: l10n.diagnosticsClear,
               cleared: l10n.diagnosticsCleared,
               error: l10n.diagnosticsError,

@@ -18,6 +18,23 @@ const DiagnosticMetadata _metadata = DiagnosticMetadata(
 );
 
 void main() {
+  test('Linux diagnostics use the Flatpak data directory when set', () {
+    expect(
+      linuxDiagnosticFilePath('DiaVetito', <String, String>{
+        'HOME': '/home/test',
+        'XDG_DATA_HOME': '/home/test/.var/app/eu.diatar.vetito/data',
+      }),
+      '/home/test/.var/app/eu.diatar.vetito/data/DiaVetito/logs/$diagnosticFileName',
+    );
+    expect(
+      linuxDiagnosticFilePath('DiaVetito', <String, String>{
+        'HOME': '/home/test',
+        'XDG_DATA_HOME': 'relative',
+      }),
+      '/home/test/.local/share/DiaVetito/logs/$diagnosticFileName',
+    );
+  });
+
   test('a plain-text copy survives exit, refreshes, and is cleared', () async {
     final Directory directory = await Directory.systemTemp.createTemp(
       'diatar-diagnostic-test-',

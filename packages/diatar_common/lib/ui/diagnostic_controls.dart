@@ -12,6 +12,7 @@ class DiagnosticLabels {
     required this.hint,
     required this.save,
     required this.saved,
+    required this.savedTo,
     required this.clear,
     required this.cleared,
     required this.error,
@@ -25,6 +26,7 @@ class DiagnosticLabels {
   final String hint;
   final String save;
   final String saved;
+  final String savedTo;
   final String clear;
   final String cleared;
   final String error;
@@ -79,22 +81,7 @@ class _DiagnosticControlsState extends State<DiagnosticControls> {
     }
     if (mounted) {
       if (!success) {
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => PopScope(
-            canPop: false,
-            child: AlertDialog(
-              content: Text(widget.labels.error),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(widget.labels.ok),
-                ),
-              ],
-            ),
-          ),
-        );
+        await _showNotice(Text(widget.labels.error));
       }
       if (!mounted) return;
       setState(() {
@@ -104,7 +91,43 @@ class _DiagnosticControlsState extends State<DiagnosticControls> {
     }
   }
 
+  Future<void> _showNotice(Widget content) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        scrollable: true,
+        content: content,
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(widget.labels.ok),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Future<bool> _save() async {
+    final String? flatpakPath = _log.flatpakFilePath;
+    if (flatpakPath != null) {
+      if (!await _log.flush(refreshFile: true)) return false;
+      if (mounted) {
+        await _showNotice(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(widget.labels.savedTo),
+              const SizedBox(height: 8),
+              SelectableText(flatpakPath),
+            ],
+          ),
+        );
+      }
+      return true;
+    }
     final bool saved;
     if (widget.exportLog == null &&
         !kIsWeb &&

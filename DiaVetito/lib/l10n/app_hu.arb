@@ -5,6 +5,7 @@
   "diagnosticsHint": "Azonnal érvényes, újraindítás után is megmarad. Legfeljebb 1 MiB kapcsolati naplót tárol, automatikus feltöltés nélkül. Jelszó, felhasználónév és vetített tartalom nem kerül bele.",
   "diagnosticsSave": "Napló mentése",
   "diagnosticsSaved": "A mentés elindult. A napló helyét a súgó ismerteti.",
+  "diagnosticsSavedTo": "A diagnosztikai napló ide lett mentve:",
   "diagnosticsClear": "Napló törlése",
   "diagnosticsCleared": "A tárolt napló törölve.",
   "diagnosticsError": "A diagnosztikai művelet nem sikerült. A napló vagy a kapcsoló állapota nem biztos, hogy el lett mentve. Próbáld újra.",

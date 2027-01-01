@@ -5,6 +5,7 @@
   "diagnosticsHint": "Takes effect immediately and stays enabled after restarting. Keeps up to 1 MiB of connection logs, with no automatic upload. Passwords, usernames and projected content are not recorded.",
   "diagnosticsSave": "Save log",
   "diagnosticsSaved": "Saving started. See the help for where to find the log.",
+  "diagnosticsSavedTo": "The diagnostic log was saved to:",
   "diagnosticsClear": "Clear log",
   "diagnosticsCleared": "Stored log cleared.",
   "diagnosticsError": "The diagnostic action failed. The log or logging preference may not have been saved. Please try again.",

@@ -16,8 +16,13 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  Future<void> initializeLog() async {
+  Future<void> initializeLog({
+    Future<void> Function(String, String?)? updateFile,
+    String? Function(String)? flatpakFilePath,
+  }) async {
     log = DiagnosticLog(
+      updateFile: updateFile,
+      flatpakFilePath: flatpakFilePath,
       metadataLoader: () async => const DiagnosticMetadata(
         version: '12.0.0',
         build: '158',
@@ -54,6 +59,7 @@ void main() {
                 hint: l10n.diagnosticsHint,
                 save: l10n.diagnosticsSave,
                 saved: l10n.diagnosticsSaved,
+                savedTo: l10n.diagnosticsSavedTo,
                 clear: l10n.diagnosticsClear,
                 cleared: l10n.diagnosticsCleared,
                 error: l10n.diagnosticsError,
@@ -86,6 +92,66 @@ void main() {
     expect(log.enabled, isTrue);
     expect(find.text('Stored log cleared.'), findsOneWidget);
     expect(prefs.getKeys(), <String>{'diagnostics.enabled'});
+  });
+
+  testWidgets('Flatpak refreshes the stored log and shows its path', (
+    tester,
+  ) async {
+    const path =
+        '/home/test/.var/app/eu.diatar.diatar/data/Diatar/logs/diatar-diagnostics.txt';
+    final snapshots = <String?>[];
+    await initializeLog(
+      updateFile: (app, text) async => snapshots.add(text),
+      flatpakFilePath: (app) {
+        expect(app, 'Diatar');
+        return path;
+      },
+    );
+    await log.setEnabled(true);
+    await log.setEnabled(false);
+    snapshots.clear();
+    await showControls(
+      tester,
+      exportLog: (_) async => throw StateError('Unexpected file picker'),
+    );
+    await tester.tap(find.text('Save log'));
+    await tester.pumpAndSettle();
+
+    expect(snapshots.single, contains('"event":"loggingDisabled"'));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(path), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SwitchListTile), findsOneWidget);
+  });
+
+  testWidgets('a failed Flatpak write does not show a saved path', (
+    tester,
+  ) async {
+    var fail = false;
+    await initializeLog(
+      updateFile: (_, _) async {
+        if (fail) throw StateError('Write failed');
+      },
+      flatpakFilePath: (_) => '/diagnostics/diatar-diagnostics.txt',
+    );
+    await log.setEnabled(true);
+    fail = true;
+    await showControls(tester);
+    await tester.tap(find.text('Save log'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.textContaining('The diagnostic action failed.'), findsWidgets);
+    expect(find.byType(SelectableText), findsNothing);
   });
 
   testWidgets('Windows offers Save log and exports the current log', (

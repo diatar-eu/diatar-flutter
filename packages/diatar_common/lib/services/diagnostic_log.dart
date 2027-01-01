@@ -57,12 +57,15 @@ class DiagnosticLog extends ChangeNotifier {
     DiagnosticLogStore? store,
     Future<DiagnosticMetadata> Function()? metadataLoader,
     Future<void> Function(String appDirectory, String? text)? updateFile,
+    String? Function(String appDirectory)? flatpakFilePath,
   }) : _store = store ?? PreferencesDiagnosticLogStore(),
        _metadataLoader = metadataLoader ?? _loadMetadata,
-       _updateFile = updateFile;
+       _updateFile = updateFile,
+       _flatpakFilePath = flatpakFilePath;
 
   static final DiagnosticLog instance = DiagnosticLog(
     updateFile: updateDiagnosticFile,
+    flatpakFilePath: flatpakDiagnosticFilePath,
   );
   // Reserve space for the export header as well as the bounded log segments.
   static const int segmentBytes = 31 * 1024;
@@ -71,6 +74,7 @@ class DiagnosticLog extends ChangeNotifier {
   final DiagnosticLogStore _store;
   final Future<DiagnosticMetadata> Function() _metadataLoader;
   final Future<void> Function(String appDirectory, String? text)? _updateFile;
+  final String? Function(String appDirectory)? _flatpakFilePath;
   final Stopwatch _uptime = Stopwatch()..start();
   final List<_LogSegment> _segments = <_LogSegment>[];
   final Map<int, String> _dirty = <int, String>{};
@@ -89,6 +93,16 @@ class DiagnosticLog extends ChangeNotifier {
   bool get enabled => _enabled;
   bool get initialized => _initialized;
   bool get hasEntries => _segments.isNotEmpty;
+  String? get _appDirectory => switch (_app) {
+    DiagnosticApp.sender => 'Diatar',
+    DiagnosticApp.receiver => 'DiaVetito',
+    null => null,
+  };
+  String? get flatpakFilePath {
+    final String? appDirectory = _appDirectory;
+    return appDirectory == null ? null : _flatpakFilePath?.call(appDirectory);
+  }
+
   bool get failed => _failed;
 
   Future<bool> initialize(DiagnosticApp app) {
@@ -265,12 +279,9 @@ class DiagnosticLog extends ChangeNotifier {
   }
 
   Future<void> _writeFile(String? snapshot) async {
-    final DiagnosticApp? app = _app;
-    if (app != null) {
-      await _updateFile?.call(
-        app == DiagnosticApp.sender ? 'Diatar' : 'DiaVetito',
-        snapshot,
-      );
+    final String? appDirectory = _appDirectory;
+    if (appDirectory != null) {
+      await _updateFile?.call(appDirectory, snapshot);
     }
   }
 
