@@ -1,17 +1,34 @@
 # Vetítés
 
-A Diatár többféle módon küldheti a diákat a vetítőre.
+A megfelelő vetítési mód attól függ, milyen eszköz van a vetítőre kötve:
 
-A DiaVetítő nyitólogója és verziófelirata a rendelkezésre álló helyhez igazodik,
-függetlenül a vetített diák címméretétől.
+| Helyzet | Vetítési mód |
+|---|---|
+| A vezérlő számítógéphez csatlakozik a vetítő vagy a második monitor | [Asztali vetítőablak](#asztali-vetitoablak) |
+| Külön, azonos helyi hálózaton lévő eszközön fut a DiaVetítő | [TCP/IP](#tcpip-helyi-halozat) |
+| Másik hálózaton van a DiaVetítő, vagy valamelyik alkalmazás böngészőben fut | [Internetes közvetítés (MQTT)](#internetes-kozvetites-mqtt) |
+| A tévé vagy a vetítő Miracast-kijelzőként használható | [Miracast](#vetites-miracast-kijelzore) |
 
 ## TCP/IP (helyi hálózat)
 
-A vetítő és a kontroller azonos helyi hálózaton kell, hogy legyen.
+A vezérlő és a DiaVetítőt futtató eszköz legyen ugyanazon a helyi hálózaton.
+A böngészős kiadások nem tudnak közvetlen TCP/IP-kapcsolatot használni.
 
-1. A **Beállítások** → **Helyi hálózat** szakaszban add meg a vetítő IP-címét és portját (alapértelmezetten 1024).
-2. A **Vetítés BE** gombal indítsd el a vetítést.
-3. A Diatár TCP-kliensként csatlakozik a megadott címhez.
+1. A DiaVetítőben nyisd meg a **Beállítások → Helyi hálózat (TCP/IP)**
+   részt, kapcsold be a helyi hálózati módot, és ellenőrizd a portot
+   (alapértelmezés szerint `1024`). Térj vissza a beállítások főoldalára,
+   mentsd a módosítást, és hagyd futni a DiaVetítőt.
+2. A Diatár **Beállítások → Helyi háló, Kántorszem, Miracast** részében
+   kapcsold be a **Helyi hálózat (TCP/IP)** kapcsolót. A **Célpontok
+   (IP:port soronként)** mezőbe írd be a fogadó helyi IP-címét és ugyanazt a
+   portot, például `192.168.1.50:1024`. Több fogadót külön sorban adj meg,
+   majd nyomd meg a **Rendben** gombot.
+3. A Diatárban válassz egy diát, majd nyomd meg a **Vetítés BE** gombot.
+
+Ha nincs kép, ellenőrizd a fogadó IP-címét és portját, valamint azt, hogy
+a DiaVetítő nem internetes módban van-e. A fogadó tűzfalának engednie kell
+a bejövő kapcsolatot a beállított TCP-porton. Vendéghálózaton előfordulhat,
+hogy a hálózat nem enged kapcsolatot a rá csatlakozó eszközök között.
 
 ### Kántorszem – kamerakép a vetítőről
 
@@ -40,12 +57,32 @@ Ha nincs elég hely, vagy másik képernyőnézetre váltasz, a Kántorszem
 
 ## Internetes közvetítés (MQTT)
 
-Ha a két eszköz nem ugyanazon a hálózaton van, MQTT segítségével közvetíthetsz.
+MQTT-vel a fogadó másik hálózaton vagy böngészőben is működhet.
+Mindkét eszközön internetkapcsolat szükséges.
 
-1. A **Beállítások** → **Internet** szakaszban kapcsold be az internetes közvetítést.
-2. Regisztrálj egy MQTT felhasználót (regisztráció gomb).
-3. Add meg a MQTT felhasználónevet és jelszót.
-4. A **QR-kód** gombbal láthatod a QR-kódot, amit a DiaVetito webes verziójában beolvasva gyorsan csatlakozhatsz.
+1. A Diatár **Beállítások → Internet** szakaszában regisztrálj a
+   **Felhasználói műveletek** alatt, ha még nincs fiókod. Add meg a
+   felhasználónevet és a jelszót, kapcsold be az **Internetes közvetítés**
+   kapcsolót, és mentsd a beállítást.
+2. A DiaVetítő **Beállítások → Internet** részében kapcsold be az
+   internetes közvetítést, és a **Küldő** mezőben add meg vagy válaszd ki a
+   Diatár felhasználónevét. A küldő jelszavát nem kell a fogadón megadni.
+   Térj vissza a beállítások főoldalára, és mentsd a módosítást.
+3. A Diatárban nyomd meg a **Vetítés BE** gombot.
+
+A Diatár **QR-kód** gombja a beállított küldőhöz tartozó webes DiaVetítő
+hivatkozását mutatja. Olvasd be a fogadó eszköz kamerájával a webes
+alkalmazás megnyitásához, vagy használd a telepített DiaVetítő
+**QR beolvasás** gombját Androidon, iPhone-on vagy iPaden.
+
+### A fogadó megjelenítése
+
+A DiaVetítő **Beállítások → Vetítési kép** részében forgatható és
+tükrözhető a kép. A **Vetítés szűrése** alatt külön kapcsolható például a
+kiemelés, a kotta és az akkordok megjelenítése. Ha itt kikapcsolod a
+**Szerver színei** kapcsolót, a DiaVetítő a **Helyi színek** alatt beállított
+színeket használja. Kapcsolat nélkül megjelenhet a nyitólogó; mérete és
+verziófelirata nem a vetített dia címméretét követi.
 
 ### Automatikus újracsatlakozás
 
@@ -140,7 +177,7 @@ azt, aki hozzáfér a beállításokhoz, vissza tudja olvasni.
 
 ## Vetítés Miracast-kijelzőre
 
-A **Beállítások** → **Helyi hálózat** szakaszban kapcsold be a
+A **Beállítások → Helyi háló, Kántorszem, Miracast** szakaszban kapcsold be a
 **Miracast engedélyezése** kapcsolót. Ekkor a főképernyő felső eszköztárában,
 a nézetmód mellett megjelenik a **Miracast** ikon, amely közvetlenül
 megnyitja a Miracast vezérlőit. Az ikon szürke kapcsolat nélkül, sárga
@@ -176,11 +213,21 @@ kikapcsolása törli a megjegyzett vevőt.
 
 ## Asztali vetítőablak
 
-Asztali környezetben (macOS, Windows, Linux) külön ablakban is vetíthetsz.
+macOS-en, Windowson és Linuxon a Diatár közvetlenül is vetíthet egy
+csatlakoztatott kijelzőre; ehhez nem kell külön DiaVetítő.
+
+1. Második kijelző használatakor állítsd a rendszert kiterjesztett asztalra,
+   hogy a vezérlőfelület és a vetített kép külön kijelzőn maradhasson.
+2. A **Beállítások → Vetítési beállítások** részben kapcsold be a
+   **Vetítőablak használata** kapcsolót. A **Vetítő kijelzője** mezőben
+   válaszd ki a kívánt kijelzőt, vagy hagyd az **Automatikus (utolsó
+   kijelző)** beállításon. Térj vissza a beállítások főoldalára, és mentsd
+   a módosítást.
+3. A főképernyőn ellenőrizd a képet a **Vetítés BE** gombbal.
 
 ### A vezérlő ablak elrejtése
 
-A vetítés menü **Vezérlő ablak elrejtése** pontja elrejti a fő ablakot, hogy
+A **Megjelenítések** menü **Vezérlő ablak elrejtése** pontja elrejti a fő ablakot, hogy
 a vetítés akadálytalanul látszódjon. Az elrejtés minden platformon ugyanaz:
 az ablak kikerül a képernyőről (nem csak átlátszóvá válik), így a megjelenített
 dia sem villan át rajta.
@@ -201,4 +248,4 @@ A vezérlő ablakot háromféleképpen hozhatod vissza:
 - válaszd ki az alkalmazást az Alt+TAB-ban.
 
 Ha a vetítőablakot te zártad be, az elrejtés után a Beállításokban ki- és
-visszakapcsolhatod a **Vetítő ablak** kapcsolót, vagy indítsd újra a programot.
+visszakapcsolhatod a **Vetítőablak használata** kapcsolót, vagy indítsd újra a programot.

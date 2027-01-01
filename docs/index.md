@@ -1,44 +1,57 @@
 # Diatár — Kezdő lépések
 
-A Diatár egy templomi énekkivetítő alkalmazás. Android, iOS, web, macOS, Windows és Linux platformokon fut.
+A Diatár templomi énekek, imák és olvasmányok vetítésére szolgál.
 
 A projekt két fő alkalmazásból áll:
 
-- **Diatár** — a vetítés vezérlője (itt állítod össze a diasort)
-- **DiaVetítő** — a vetítő oldal (a vetítő gépen fut)
+- **Diatár** — a vezérlő alkalmazás: itt választod ki az énekeket, állítod
+  össze a diasort és irányítod a vetítést.
+- **DiaVetítő** — a fogadó alkalmazás: a Diatárból küldött diákat jeleníti meg
+  a vetítőhöz csatlakozó eszközön. Külön fogadó csak hálózati vetítéshez kell;
+  a Diatár saját asztali vetítőablakához és a Miracasthoz nem.
+
+A támogatott rendszerekhez tartozó telepítők, áruházi és böngészős
+hivatkozások a [Letöltések](downloads.md) oldalon találhatók.
 
 ## Első indítás
 
-1. Telepítsd a Diatárt a vezérlőgépre
-2. Indítsd el az alkalmazást
-3. Töltsd le az énektárakat a **Letöltés** gombbal
-4. A fő képernyőn válassz **énekeskönyvet** (Kötetek mód)
-5. Állíts össze egy **diasort** (Diasor gomb → szerkesztő)
-6. Vetítsd ki (kék **vetítés** gomb)
+1. Indítsd el a Diatárt a vezérlőeszközön.
+2. A **Beállítások → Énektárak letöltése** alatt válassz
+   [énektárakat](downloads.md#enektarak-dtx-letoltese), majd nyomd meg az
+   **Alkalmaz** gombot. Internet nélkül előre letöltött ZIP-ből is
+   [importálhatsz](downloads.md#offline-hasznalat).
+3. A **Kötetek** nézetben válassz kötetet, éneket és versszakot. Ha előre
+   összeállított sorrendben szeretnél vetíteni, készíts [diasort](custom-order.md).
+4. Állítsd be a [vetítés módját](projection.md): ugyanazon a számítógépen
+   használhatod a külön vetítőablakot; két eszköz között választhatsz a
+   helyi TCP/IP és az internetes MQTT között. Böngészős vetítéshez MQTT-t
+   használj.
+5. A Diatárban nyomd meg a **Vetítés BE** gombot, és ellenőrizd, hogy a
+   kiválasztott dia a vetítőn is megjelent.
 
 ## Fő képernyő módok
 
-A főképernyőn lent jobb sarokban található **módváltó**:
+A [főképernyő](ui.md) felső eszköztárában található **Képernyőmód** menü:
 
 | Mód | Leírás |
 |---|---|
 | **Kötetek** | Énekeskönyv, ének és versszak kiválasztása |
 | **Diasor** | Egyéni diasor megtekintése|
-| **Vetítés** | Teljes képernyős előnézet |
+| **Vetítés** | Nagy előnézet a vetítés vezérlőivel |
 
 ## Támogatott funkciók
 
 - **DTX énektárak** — letöltés, böngészés, keresés
-- **DTZ kották** — kotta és akkord kép megjelenítés
-- **Egyéni diasor** — `.dia` fájllal import/export, több párhuzamos sorrend
-- **Vetítés** — TCP/IP, MQTT (internet), asztali vetítőablak
+- **DTZ csomagok** — énekhez társított kottaképek és hangfájlok
+- **Egyéni diasor** — több betöltött diasor, mentés és betöltés `.dia` fájlból
+- **Vetítés** — TCP/IP, MQTT (internet), asztali vetítőablak és támogatott rendszeren Miracast
 - **Zsolozsma** — napi zsolozsma betöltése
 - **Napi lelki batyu** — napi olvasmányok importálása
 - **Szentírás** — bibliai versek beillesztése
 - **Keresés** — teljes szöveges keresés az énekeskönyvekben
 - **Hang** — versszakokhoz tartozó hangfájlok lejátszása
 - **Billentyűparancsok** — gyorsbillentyűk asztali környezetben
-- **Biztonsági mentés** — teljes adatmappa export/import ZIP formátumban
+- **Biztonsági mentés** — a Diatár adatmappájának exportálása és visszaállítása ZIP-ből
 
 ## Linuxos grafikai hibaelhárítás
 

@@ -1,6 +1,8 @@
 # Szentírás (Bibliaversek)
 
-A Szentírás funkció a szentiras.eu API segítségével betölti és illeszti a bibliaverseket a diasorbe.
+A Diatár a [szentiras.eu](https://szentiras.eu) szolgáltatásból tölti be
+a megadott bibliaverseket, és diákként illeszti őket az aktív diasorba.
+A betöltéshez internetkapcsolat és API-kulcs szükséges.
 
 ## Előfeltétel
 
@@ -20,8 +22,10 @@ A tesztelés nem menti el a kulcsot, és nem zárja be a beállításokat vagy a
 
 ## Használat
 
-1. Nyisd meg a **Diasor**szerkesztőt
-2. Kattints a **Szentírás** ikonra
-3. Add meg a hivatkozást (pl. `1Kor13,10-13`)
-4. Válassz fordítást
-5. Kattints a **Betöltés** gombra
+1. Nyisd meg a [diasorszerkesztőt](custom-order.md), és kattints a
+   **Szentírás** ikonra.
+2. Add meg a **Hivatkozás** mezőt, például `1Kor13,10-13`.
+3. Válassz fordítást, vagy hagyd az alapértelmezettet. A **Dia szóhatár**
+   mezővel állíthatod, mennyi szöveg jusson egy diára.
+4. Nyomd meg a **Betöltés** gombot. Sikeres betöltéskor az ablak bezárul,
+   és a diák az aktív diasorba kerülnek.

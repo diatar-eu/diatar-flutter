@@ -1,10 +1,12 @@
 # Diasor
 
-Az diasor összeállítása a **Diasor** ablakban érhető el.
+A vetítés sorrendjét a **Szerkesztő** ablakban állíthatod össze. Ez nem
+azonos a főképernyő **Diasor** nézetével, ahol a már összeállított sorrendet
+követheted.
 
 ## Diasor létrehozása
 
-1. A felső sávban nyomj a **Diasor** gombra
+1. A felső eszköztárban nyomd meg a **Szerkesztő** gombot (hangjegyes lista).
 2. Válaszd ki, mit szeretnél hozzáadni:
    - **Ének** — konkrét versszakokkal
    - **Szöveges dia** — saját szöveg beírása
@@ -32,14 +34,32 @@ meg. A betöltés az eredeti fájlnevet használja akkor is, ha a tárhelyszolg�
 - **Átnevezés** — a diasor neve szerkeszthető
 - **Törlés** — a diasor eltávolítása
 - **Kapcsolás** — a diasor be-/kapcsolása (a kikapcsolt nem jelenik meg a nézetekben)
+- **Dia kihagyása vetítéskor** — a dia a szerkesztőben megmarad, de a vetítés
+  soron következő diáinak léptetése átugorja.
 
 ### Szinkronizálás pendrive-val
 
-A diasorszerkesztő alján a **Szinkron** gomb nyitja meg a szinkronizálást.
+A szerkesztő alján a **Szinkron** gomb nyitja meg a mappák
+szinkronizálását. A funkció Androidon, Windowson, Linuxon és macOS-en
+érhető el; iPhone-on, iPaden és böngészőben nem.
+
 A **Számítógép mappa kiválasztása** (Androidon **Android mappa kiválasztása**)
 és a **Pendrive mappa kiválasztása** gomb alatt közvetlenül a kiválasztott
 mappa neve látható. Amíg nincs megadva mappa, a **Nincs kiválasztva** felirat
 jelenik meg.
+
+1. Jelöld ki a helyi mappát és a pendrive mappáját. Ellenőrizd mindkét nevet:
+   a művelet a kijelölt mappák fájljain dolgozik, nem csak a megnyitott diasoron.
+2. A **Szinkronizálás iránya** alatt válaszd ki, melyik mappa a forrás és
+   melyik a cél. Egy futás csak egy irányban másol.
+3. A **Tükrözés – töröl is a céloldalon** alapból be van kapcsolva. Kapcsold
+   ki, ha meg szeretnéd tartani a csak a célmappában lévő fájlokat.
+   A **Próbaüzem – nem módosít fájlokat** és a **Próba indítása** gomb
+   segítségével először módosítás nélkül ellenőrizheted az eredményt.
+4. A tényleges másoláshoz kapcsold ki a próbaüzemet, majd nyomd meg a
+   **Szinkronizálás** gombot. Az első futásnál, valamint ha a terv
+   fájlokat törölne, a program külön jóváhagyást kér. Az eredmény az
+   ablakban jelenik meg.
 
 ### Akkordok a szöveges diákban
 
@@ -275,10 +295,12 @@ megmarad. Ez szövegkurzor mellett is működik. A hangkódok alsó határa
 
 - **Mentés** — `.dia` fájl mentése a lemezre
 - **Betöltés** — korábban mentett `.dia` fájl megnyitása
-- Az `.dia` fájl formátum az INI fájlformátum
+- A `.dia` a korábbi Diatár-változatok által is használt, INI-szerű
+  diasorfájl. Az énekkönyvből beszúrt énektételek hivatkoznak a kötetre,
+  ezért másik eszközön az érintett énektárakra is szükség van.
 
 Asztali rendszereken a **Betöltés** és a **Mentés** fájlválasztója a
-**Beállítások > Énektárak és fájlok** alatt megadott `.dia`-könyvtárból
+**Beállítások → Énektárak és fájlok → DIA mentési mappa** alatt megadott könyvtárból
 indul. Ha nincs beállítva könyvtár, vagy az már nem létezik, a rendszer
 alapértelmezett helyét használja.
 
@@ -299,7 +321,9 @@ ugyanazzal a fájlnévvel már létezik diasor, a program felülírás előtt
 rákérdez. A **Betöltés** a rendszer fájlválasztójával nyit meg `.dia` fájlt;
 más kiterjesztésű fájl kiválasztásakor a program hibát jelez.
 
-Asztali rendszereken a **Beállítások > Énektárak és fájlok > Automatikus
+### Automatikus mentés asztali gépen
+
+Asztali rendszereken a **Beállítások → Énektárak és fájlok → Automatikus
 mentés** kapcsolóval kérhető, hogy a program a Diasor szerkesztő bezárásakor,
 illetve a programból nyitott szerkesztő mellett történő kilépéskor lemezre
 írja a módosított diasorokat. A korábban mentett vagy betöltött fájlokat a
@@ -308,10 +332,11 @@ mentési ablak megszakításakor az adott diasor mentetlen marad.
 
 ## Betöltött diasorok száma
 
-A **Beállítások > Általános > Diasorok száma** szabályzóval 1 és 20 között
+A **Beállítások → Általános → Diasorok száma** szabályzóval 1 és 20 között
 állítható be, hány diasor lehet egyszerre betöltve. Új diasor létrehozásakor
 vagy mellé töltésekor a legrégebben szerkesztett vagy vetített diasor
-automatikusan törlődik, ha a beállított korlát már betelt. Gyorsbillentyűhöz
+automatikusan kikerül a betöltött diasorok közül, ha a korlát már betelt.
+Ez nem törli a lemezre mentett `.dia` fájlt. Gyorsbillentyűhöz
 rendelt diasor nem törlődik automatikusan; ha csak ilyen diasorok maradtak, a
 program figyelmeztetés mellett ideiglenesen túllépi a korlátot. Egyes korlátnál
 a betöltés kérdés nélkül felülírja az aktuális diasort, kivéve, ha ahhoz

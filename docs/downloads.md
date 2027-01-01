@@ -8,8 +8,8 @@ A `Diatar-Setup-<verzió>-windows-x64.exe` egyetlen telepítőben tartalmazza a
 **Diatár** és a **DiaVetítő** programot. Windows 10 (1809-es vagy újabb), illetve
 Windows 11 64 bites rendszerre telepíthető.
 
-A fenti hivatkozás állandó: minden webes vagy kiadási közzétételkor az új
-telepítő kerül erre a címre. A letöltött fájl neve `Diatar-Setup.exe`.
+A fenti hivatkozás állandó: a sikeresen elkészült és közzétett
+Windows-telepítőt ezen a címen találod. A letöltött fájl neve `Diatar-Setup.exe`.
 
 1. Indítsd el a telepítőt, és engedélyezd a rendszergazdai jogosultságot.
 2. Válaszd ki, hogy mindkét programot, csak a Diatárt vagy csak a DiaVetítőt kéred.
@@ -148,10 +148,12 @@ indítsd a programot. A **Linux ARM64** csomag 64 bites ARM-rendszerhez való
 
 ## Énektárak (DTX) letöltése
 
-1. Kattints a **Letöltés** gombra a főképernyőn
-2. A letöltési párbeszédben jelöld ki a letölteni kívánt könyveket vagy a frissíteni kívánt könyveket
-3. A **Letöltés** gombbal indítsd el a letöltést
-4. A letöltési folyamat statusza alul látható
+1. Nyisd meg a **Beállítások → Énektárak letöltése** ablakot, és válaszd a
+   **Kötetek** fület.
+2. Pipáld ki a **Frissítés** oszlopot azoknál a köteteknél, amelyeket le
+   szeretnél tölteni vagy újra szeretnél telepíteni.
+3. Az **Alkalmaz** gombbal indítsd el a műveletet. Az állapot az ablak
+   alján követhető.
 
 ### Offline használat
 
@@ -160,13 +162,15 @@ is letölthető. Ha a Diatárt internet nélküli eszközön telepíted vagy has
 töltsd le előre a ZIP-et egy internetre csatlakozó eszközön, másold át a
 célkészülékre, majd a Diatárban nyisd meg a **Letöltés** ablak **Kötetek**
 fülét. Az **Importálás (DTX vagy ZIP)** gombbal válaszd ki a ZIP-et;
-nem kell előre kibontani.
+nem kell előre kibontani. Az importáláshoz nem kell megvárnod az online
+listák betöltését.
 
 ## Kották (DTZ) letöltése
 
 1. Válts a **Letöltés** ablak **Kották** lapjára
-2. Jelöld ki a DTZ fájlokat és a hozzájuk tartozó képeket (ZIP)
-3. Nyomj a **Letöltés** gombra
+2. A telepítendő csomagoknál jelöld be a **Frissítés** oszlopot. A program
+   együtt tölti le a DTZ leírófájlt és a hozzá tartozó ZIP-eket.
+3. Nyomd meg az **Alkalmaz** gombot.
 
 ### Frissítés és mellőzés
 
@@ -197,13 +201,14 @@ csak mindhárom lista betöltése után választható.
 Ha minden használatban lévő tétel naprakész, a letöltési ablak nem nyílik
 meg automatikusan. Ha nincs helyi DTX-kötet, de minden elérhető kötetet
 **Mellőzött** állapotúra állítottál, az üres könyvtár miatt sem nyílik
-meg az ablak. A **Letöltés** gombbal ilyenkor is megnyithatod.
+meg az ablak. A **Beállítások → Énektárak letöltése** gombbal ilyenkor is
+megnyithatod.
 
 ## Zenék letöltése
 
 1. Válts a **Letöltés** ablak **Zenék** lapjára
 2. A kötetek alapértelmezetten mellőzöttek; a frissítés jelölésével válaszd ki a letöltendő zenéket
-3. Nyomj a **Letöltés** gombra
+3. Nyomd meg az **Alkalmaz** gombot.
 4. A zenék a hozzájuk tartozó DTZ- és ZIP-csomagból kerülnek kibontásra; a mellőzött csomagok helyi fájljai törlődnek
 
 A kotta és a zene ugyanahhoz az énekhez egyszerre is letölthető és használható.
@@ -234,22 +239,31 @@ ezért a javításhoz nem szükséges újra letölteni őket.
   önálló `.dtx` fájlt vagy ZIP-csomagot. A ZIP-ből az almappákban lévő `.dtx`
   fájlok is bekerülnek az énektárba; a többi fájlt a program kihagyja. Ha
   több almappában is ugyanaz a fájlnév szerepel, a program jelzi az ütközést.
-- **DTZ importálás** — saját `dtz` fájl és médiumok importálása
-  A program ellenőrzi a médiafájlok párosítását és a dia-azonosítókat.
+- A **Kották** fülön a **Kotta importálás** gombbal nyisd meg a
+  párbeszédablakot. Válaszd ki a `.dtz` fájlt, add hozzá a képeket vagy
+  hangokat tartalmazó ZIP-eket, nyomd meg az **Ellenőrzés** gombot, majd
+  az eredmények áttekintése után az **Importálás** gombot. A program
+  ellenőrzi a médiafájlok párosítását és a dia-azonosítókat.
   A DTZ-importáláskor a ZIP-ben található útvonalak számítanak. Ha egy hivatkozás
   több különböző fájlra illene, a program hibát jelez ahelyett, hogy találomra választana.
 
 ## Biztonsági mentés
 
-A **Beállítások → Fájlok** szakaszban:
-- **Exportálás** — a teljes Diatár adatmappa ZIP-be mentése
-- **Importálás** — korábban mentett biztonsági mentés visszaállítása. Androidon a kiválasztott ZIP átmenetileg a készülék tárhelyére kerül. A visszaállításhoz legyen hely az ideiglenes ZIP-nek és a kibontott fájloknak is.
-- Konfliktus esetén felülírás vagy mellőzés választható
+A **Beállítások → Énektárak és fájlok → Biztonsági mentés** részen az
+**Exportálás** ZIP-be menti a belső `diatar` adatmappát, az **Importálás**
+pedig egy korábban így mentett ZIP-ből állítja vissza a fájlokat. Ez nem
+teljes alkalmazásmentés: a külön tárolt beállítások, jelszavak és az ezen a
+mappán kívülre mentett `.dia` fájlok nem részei a ZIP-nek.
+
+Ha a célhelyen már vannak azonos nevű fájlok, a **Felülírás** vagy a
+**Mellőzés** választása az összes ütköző fájlra vonatkozik. Androidon a
+kiválasztott ZIP ideiglenes másolata és a kibontott fájlok számára is
+kell szabad hely. Weben az export a böngésző letöltései közé kerül.
 
 ### iPhone és iPad
 
 Mivel iOS-en nincs rendszer-mentőpárbeszéd, az export a program saját
 mappájába kerül. A mentett ZIP a **Fájlok** alkalmazásban a **Saját iPhone →
 Diatár → export** útvonalon található, ahonnan továbbítható felhőbe, e-mailbe
-vagy számítógépre. Az **Importálás** ugyanabból a mappából választja ki a
-visszaállítandó ZIP fájlt.
+vagy számítógépre. Az **Importálás** gombbal a rendszer
+fájlválasztójában keresheted meg a visszaállítandó ZIP-fájlt.

@@ -1,6 +1,8 @@
 # Beállítások
 
-A beállítások a fő képernyő **Beállítások** gombjával nyithatók meg. Minden szekció egy-egy bottom sheet-ben jelenik meg.
+A beállítások a főképernyő **Beállítások** gombjával nyithatók meg. A
+**Keresés a beállításokban** mező a beállításcsoportokat szűri. Egyes
+menüpontok csak az azokat támogató rendszereken jelennek meg.
 
 A beállítások ellenőrzésekor vagy alkalmazásakor észlelt hiba a beállítások
 fölött, külön hibaablakban jelenik meg. Az üzenet a **Rendben** gombbal
@@ -25,7 +27,7 @@ szakaszban.
 ## Impresszum
 
 Az **Adatforrások** alatt közvetlenül megnyitható a [Szentírás](https://szentiras.eu),
-a [napi zsolozsma](https://zsolozsma.hu) és a
+a [napi zsolozsma](https://breviar.sk/cgi-bin/l.cgi?qt=pdnes&j=hu) és a
 [napi lelki batyu](https://szentjozsefhackathon.github.io/napi-lelki-batyu) oldala.
 
 ## Automatikus indítás
@@ -43,9 +45,27 @@ a [napi zsolozsma](https://zsolozsma.hu) és a
   [telepítéskor állítható be](downloads.md). iOS-en, tvOS-en és weben nincs
   alkalmazáson belüli automatikus indítás.
 
+## Általános
+
+Itt választhatsz alkalmazástémát és nyelvet, valamint beállíthatod a
+[betölthető diasorok számát](custom-order.md#betoltott-diasorok-szama).
+Ebben a csoportban kapcsolható a zenelejátszás, a zene végi továbbítás,
+a kotta megjelenítése és színének megfordítása, valamint a háttérkép és
+a szókiemelés vezérlése. Az ezekhez tartozó főképernyőgombokat külön a
+[Vezérlőgombok](#vezerlogombok) alatt választhatod ki.
+
+## Énektárak és fájlok
+
+A **Háttérkép útvonal** mezőben választhatsz saját képet. Asztali gépen itt
+állítható be a **DIA mentési mappa** és az
+[automatikus diasormentés](custom-order.md#automatikus-mentes-asztali-gepen);
+a **Diatár állományok megnyitása** a fájlkezelőt nyitja meg. Ugyanitt
+készíthetsz és állíthatsz vissza [biztonsági mentést](downloads.md#biztonsagi-mentes).
+
 ## Letöltések és a beállítások tárolása
 
-A **Beállítások → Énektárak letöltése** ablakban énektárak, kották és zenék
+A **Beállítások → Énektárak letöltése** gombbal megnyitható ablakban
+énektárak, kották és zenék
 tölthetők le, illetve kézzel újraletölthetők. Induláskor a program felajánlja
 a letöltést, ha nincs betölthető énektár, vagy egy már telepített, hivatalos,
 nem kizárt csomaghoz frissítés érhető el. Az összes énektár letiltása nem
@@ -115,11 +135,10 @@ amikor a vezérlőablak rejtve van.
 
 ## Internet
 
-- **Internetes közvetítés** — MQTT alapú távoli vetítés
-- **MQTT felhasználó/jelszó** — hitelesítési adatok
-- **MQTT csatorna** — a vetítés átszállítási csatorna
-- **QR-kód** — a DiaVetito webes ứngus gyors megnyitásához
-- **Felhasználói műveletek** — regisztráció, jelszóváltoztatás, fiók törlés
+Itt kapcsolható be az [internetes közvetítés](projection.md#internetes-kozvetites-mqtt),
+adható meg az MQTT-felhasználónév és -jelszó, és nyitható meg a fogadó
+alkalmazáshoz tartozó **QR-kód**. A **Felhasználói műveletek** alatt találod
+a regisztrációt, a fiókadatok és a jelszó módosítását, illetve a fiók törlését.
 
 ## API kulcsok
 
@@ -132,20 +151,27 @@ amikor a vezérlőablak rejtve van.
 
 ## Helyi háló, Kántorszem, Miracast
 
-- **TCP kliens** — be/ki kapcsoló
-- **Célpontok** — IP cím és port lista (soronként)
+- **Helyi hálózat (TCP/IP)** — a helyi hálózati vetítés kapcsolója
+- **Célpontok (IP:port soronként)** — a DiaVetítőt futtató eszközök címei
 - **Kántorszem** — a távoli kamera megjelenítése és forrásának kiválasztása
 - **Miracast** — engedélyezés, csatlakozás és leválasztás a támogatott rendszereken. [Miracast-vetítés](projection.md#vetites-miracast-kijelzore)
-- **Wake on LAN** — a szakasz végén állítható be a célgépek ébresztése
+- **Wake on LAN** — a szakasz végén állítható be a célgépek ébresztése.
+  Ha a kapcsoló be van kapcsolva, a fő eszköztárban megjelenik az ébresztőgomb.
+  A célgépnek támogatnia és engedélyeznie kell a hálózati ébresztést.
 
-## Színek
+## Vetítési beállítások
+
+Itt állítható a vetített dia megjelenése és asztali gépen a
+[vetítőablak és a kijelző](projection.md#asztali-vetitoablak).
+
+### Színek
 
 - **Háttér** — a vetített dia háttérszíne
 - **Szöveg** — a szöveg színe
-- **Üres dia** — az üres (kék) dia színe
+- **Üres dia** — az üres dia színe
 - **Kiemelés** — a kiemelt szavak színe
 
-## Vetítési beállítások
+### Szöveg és elrendezés
 
 - **Betűméret** — alap betűméret px-ben
 - **Cím méret** — cím betűmérete px-ben
@@ -156,7 +182,6 @@ amikor a vezérlőablak rejtve van.
 - **Automatikus méretezés** — a szöveg automatikus igazítása
 - **Vízszintes/függőleges középre igazítás**
 - **Akkordok** — megjelenítés, jelölésmód és opcionális jelek
-- **Szókiemelés** — kulcsszó kiemelés a vetítés közben
 - **Félkövér szöveg**
 
 ### A szövegbe ágyazott kotta
@@ -196,3 +221,17 @@ szükséges sorok száma.
 Kikapcsolt automatikus méretezésnél a hosszú szótagok betűmérete sem
 csökken külön: ha nem férnek el, az **Automatikus méretezés**
 bekapcsolásával vagy kisebb betűmérettel lehet helyet biztosítani.
+
+## Beszédfelismerő és külső vezérlés
+
+- **Beszédfelismerő** — a telepített alkalmazásban itt engedélyezhető az
+  élő felirat, valamint itt választható beszédmodell és mikrofon. Ezután a
+  főképernyő **Élő felirat bekapcsolása** gombjával indíthatod el. A
+  mikrofonhoz engedély szükséges; ha a modell még nincs a készüléken, a
+  Diatár felajánlja a letöltését. Böngészőben ez a menü nem érhető el.
+- **PICPLC vezérlő** — ahol elérhető, itt választható ki a soros port,
+  valamint rendelhetők hozzá műveletek a külső vezérlő gombjaihoz.
+- **Külső parancsok** — a Diatár indulásához, kilépéséhez, illetve a vetítés
+  ki- vagy bekapcsolásához rendelhetsz műveletet. Windows és Linux alatt
+  parancsot, Androidon URI-t vagy intentet, iPhone-on és iPaden URL-t vagy
+  alkalmazáshivatkozást adhatsz meg. Üres mezőnél nem indul művelet.

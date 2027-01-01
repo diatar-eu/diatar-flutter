@@ -1,8 +1,9 @@
 # Gyorsbillentyűk
 
-Asztali környezetben (macOS, Windows, Linux) a következő gyorsbillentyűkkel tudod a vetítést irányítani:
+Asztali környezetben (macOS, Windows, Linux) ezek az alapértelmezett
+gyorsbillentyűk:
 
-| Billentyű parancs | Gyorsbillentyű
+| Művelet | Billentyű |
 |---|---|
 | Előző ének | PageUp |
 | Következő ének | PageDown |
@@ -13,18 +14,25 @@ Asztali környezetben (macOS, Windows, Linux) a következő gyorsbillentyűkkel 
 | Kiemelés következő szó | ArrowRight |
 | Előző diasor | — |
 | Következő diasor | — |
+| Zene ki/be | — |
+| Énekrend dia | — |
+| Vezérlő ablak elrejtése | — |
 
-Egyéb billentyűparancsok a Beállítások → Gyorsbillentyűk szakaszban testreszabhatók.
+A **Beállítások → Gyorsbillentyűk** alatt módosíthatod a vezérlőműveletek
+billentyűit, illetve konkrét énekhez vagy diasorhoz is hozzárendelhetsz
+egy kombinációt. A táblázatban a gondolatjel azt jelenti, hogy az adott
+műveletnek nincs alapértelmezett billentyűje.
+
+Ha egy kombináció több művelethez, énekhez vagy diasorhoz is hozzá van
+rendelve, mentéskor a program felsorolja az ütközéseket. A **Rendben**
+gombbal zárd be a hibaablakot, majd módosítsd az érintett hozzárendeléseket.
 
 ## Hol működnek a gyorsbillentyűk?
 
-A gyorsbillentyűk attól függetlenül működnek, hogy melyik ablakon van a
-fókusz, a vezérlő (fő) ablakon vagy a [vetítőablakon](projection.md). Ez
-azért lehetséges, mert a vetítőablak minden billentyűeseményt továbbít a
-vezérlőnek, amely az aktuális gyorsbillentyű-beállítások alapján hajtja végre
-a parancsokat. Ez akkor is működik, ha a vetítőablakot csak a program
-indítása után kapcsolod be. A vezérlőablak elrejtésekor a fókusz
-automatikusan a vetítőablakra kerül.
+A gyorsbillentyűk a vezérlőablakban és a Diatár saját
+[asztali vetítőablakában](projection.md#asztali-vetitoablak) is működnek.
+Nem rendszerszintű gyorsbillentyűk: másik alkalmazásból nem vezérlik a
+Diatárt. A vezérlőablak elrejtésekor a vetítőablak veszi át a billentyűzetet.
 
 A vetítésre bármely egérgombbal kattintva a vezérlőablak előtérbe kerül és
 ismét átveszi a billentyűzetet; minimalizált állapotból is visszaáll.

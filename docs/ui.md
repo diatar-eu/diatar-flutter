@@ -2,7 +2,9 @@
 
 ## Főképernyő
 
-A főképernyő három módban működik, amelyeket a **módváltó** gombbal váltasz a jobb felső sarokban.
+A főképernyő felső eszköztárának **Képernyőmód** menüjében válthatsz a
+**Kötetek**, a **Diasor** és a **Vetítés** nézet között. A nézetváltás és
+a vetítés ki- vagy bekapcsolása külön művelet.
 
 A program megjegyzi az utolsó képernyőmódot (Kötetek, Diasor vagy Vetítés),
 a kiválasztott kötetet vagy diasort és az aktuális diát. Újraindításkor ugyanitt
@@ -25,7 +27,7 @@ billentyűzetmódot.
 
 ### Kötetek mód
 
-A bal oldalon található dropdown-okkal választhatsz:
+A választómezőkkel állíthatod be, melyik dia jelenjen meg:
 1. **Kötet** — énekeskönyv kiválasztása
 2. **Ének** — a kiválasztott kötetben az ének
 3. **Versszak** — az ének konkrét versszaka
@@ -39,15 +41,28 @@ ilyenkor is kiválasztható egy betöltött diasor. Ha diasor sincs, mindhárom
 mező és az előnézet üres. Üres diasor kiválasztásakor a diasor neve látható,
 az **Ének** és a **Versszak** mező, valamint az előnézet üres marad.
 
-A jobb oldalon megjelenik a kiválasztott versszak szövege. A középen és lent találhatók a műveletgombok (előző/következő, vetítés).
+Az előnézetben a kiválasztott versszak szövege jelenik meg. A pontos
+elrendezés a képernyő méretétől függ.
 
 ### Diasor mód
 
-Itt láthatod az aktuális diasort és a műveletgombokat.
+Itt láthatod az aktuális diasort és a műveletgombokat. A nézet az
+összeállított sorrend követésére szolgál; módosításához nyisd meg a
+[diasorszerkesztőt](custom-order.md).
 A diasorban az aktuális diát a kijelölt sor jelzi. A léptető gyorsbillentyűk
 nem mozgatják külön a billentyűzetfókuszt; a vezérlők között a **Tab** billentyűvel
 léphetsz.
 
 ### Vetítés mód
 
-Itt megjelenik az aktuális dia előnézete teljes képernyőn és a műveletgombok. A vetítés indításához kattints a **vetítés** gombra.
+Itt az aktuális dia előnézete kapja a legtöbb helyet. A vetítés indításához
+nyomd meg a **Vetítés BE** gombot. Ha a vetítő nem mutat képet, ellenőrizd
+a [vetítési mód és a fogadó beállításait](projection.md).
+
+### Megjelenítések
+
+A **Megjelenítések** menüben többek között a kottát, az akkordokat, a
+háttérképet és a zenelejátszást kapcsolhatod. Egyes műveletek csak akkor
+jelennek meg, ha az adott dián használhatók. A menü végén a **Beállítás...**
+pontban választhatod ki, mely műveletek kapjanak
+[külön vezérlőgombot](settings.md#vezerlogombok).
