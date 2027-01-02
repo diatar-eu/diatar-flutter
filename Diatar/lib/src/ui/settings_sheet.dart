@@ -499,7 +499,7 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       '${l10n.systemActionsReloadBooks} ${l10n.diagnosticsTitle} ${l10n.diagnosticsSave}',
     );
     final bool showExternalCommands =
-        _supportsExternalCommandsPlatform() &&
+        _externalCommandService.isSupported &&
         _matches(
           query,
           'kulso vezerles parancs shell command inditas kilepes vetites',
@@ -2089,19 +2089,21 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
       builder: (context, setBoth) => <Widget>[
         Text(context.l10n.settingsControlButtonsDescription),
         for (final action in ProjectionControlAction.values)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: Icon(action.icon()),
-            title: Text(action.label(context.l10n)),
-            value: _projectionControlButtons.contains(action),
-            onChanged: (selected) => setBoth(() {
-              if (selected == true) {
-                _projectionControlButtons.add(action);
-              } else {
-                _projectionControlButtons.remove(action);
-              }
-            }),
-          ),
+          if (action != ProjectionControlAction.externalMicrophone ||
+              _externalCommandService.isSupported)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(action.icon()),
+              title: Text(action.label(context.l10n)),
+              value: _projectionControlButtons.contains(action),
+              onChanged: (selected) => setBoth(() {
+                if (selected == true) {
+                  _projectionControlButtons.add(action);
+                } else {
+                  _projectionControlButtons.remove(action);
+                }
+              }),
+            ),
       ],
     );
   }
@@ -3768,16 +3770,6 @@ class _DiatarSettingsSheetState extends State<DiatarSettingsSheet> {
 
   bool _supportsHotkeysPlatform() {
     return kIsWeb || _isDesktopPlatform();
-  }
-
-  bool _supportsExternalCommandsPlatform() {
-    if (kIsWeb) {
-      return false;
-    }
-    return defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux ||
-        defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
   }
 
   String _externalCommandsDescription(AppLocalizations l10n) {

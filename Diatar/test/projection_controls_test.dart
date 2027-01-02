@@ -282,6 +282,8 @@ void main() {
   );
 
   test('hides unavailable actions without losing button selections', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final controller = _Controller()
       ..settings = AppSettings(
         projectionControlButtons: ProjectionControlAction.values.toSet(),
@@ -294,6 +296,7 @@ void main() {
       ProjectionControlAction.kotta,
       ProjectionControlAction.chords,
       ProjectionControlAction.projectionLock,
+      ProjectionControlAction.externalMicrophone,
     ]);
     expect(controls.buttonActions, controls.availableActions);
 
@@ -334,7 +337,10 @@ void main() {
     await tester.pumpWidget(_app(DiatarHomePage(controller: controller)));
     await tester.pumpAndSettle();
 
-    for (final action in ProjectionControlAction.values) {
+    final actions = ProjectionControlAction.values.where(
+      (action) => action != ProjectionControlAction.externalMicrophone,
+    );
+    for (final action in actions) {
       final button = find.byTooltip(action.label(l10n));
       expect(button, findsOneWidget);
       await tester.ensureVisible(button);
@@ -354,10 +360,83 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.invoked.last, action);
     }
-    expect(
-      controller.invoked,
-      ProjectionControlAction.values.expand((action) => [action, action]),
-    );
+    expect(controller.invoked, actions.expand((action) => [action, action]));
+  });
+
+  testWidgets(
+    'the external microphone button controls the same commands as projection',
+    (tester) async {
+      const channel = MethodChannel('diatar.eu/external_command');
+      final sent = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expectSync(call.method, 'run');
+        sent.add((call.arguments as Map)['command'] as String);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final controller = _Controller()
+        ..settings = const AppSettings(
+          tcpClientEnabled: false,
+          externalCommandOnProjectionOn: 'mic-on',
+          externalCommandOnProjectionOff: 'mic-off',
+          projectionControlButtons: {
+            ProjectionControlAction.externalMicrophone,
+          },
+        );
+      await tester.pumpWidget(_app(DiatarHomePage(controller: controller)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(l10n.externalMicrophoneUnknown));
+      await tester.pumpAndSettle();
+      expect(controller.showing, isFalse);
+      expect(find.byTooltip(l10n.externalMicrophoneOn), findsOneWidget);
+
+      await tester.tap(find.byTooltip(l10n.externalMicrophoneOn));
+      await tester.pumpAndSettle();
+      expect(controller.showing, isFalse);
+      expect(find.byTooltip(l10n.externalMicrophoneOff), findsOneWidget);
+
+      controller.setShowing(true);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(l10n.externalMicrophoneOn), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.externalMicrophoneOn));
+      await tester.pumpAndSettle();
+      expect(controller.showing, isTrue);
+      expect(find.byTooltip(l10n.externalMicrophoneOff), findsOneWidget);
+
+      controller.setShowing(false);
+      await tester.pumpAndSettle();
+      expect(sent, ['mic-on', 'mic-off', 'mic-on', 'mic-off', 'mic-off']);
+
+      await controller.applySettings(
+        controller.settings.copyWith(projectionControlButtons: {}),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(l10n.externalMicrophoneOff), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  test('offers the external microphone on external-command platforms only', () {
+    final control = ProjectionControls(_Controller());
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final platform in TargetPlatform.values) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(
+        control.availableActions.contains(
+          ProjectionControlAction.externalMicrophone,
+        ),
+        switch (platform) {
+          TargetPlatform.windows ||
+          TargetPlatform.linux ||
+          TargetPlatform.android ||
+          TargetPlatform.iOS => true,
+          _ => false,
+        },
+        reason: platform.name,
+      );
+    }
   });
 
   testWidgets('unselected actions remain in the menu but not the button row', (
@@ -560,11 +639,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.settingsControlButtonsDescription), findsOneWidget);
-      expect(find.byType(CheckboxListTile), findsNWidgets(9));
+      expect(
+        find.byType(CheckboxListTile),
+        findsNWidgets(ProjectionControlAction.values.length),
+      );
       expect(find.text(l10n.settingsSearchLabel).hitTestable(), findsNothing);
       final checkbox = find.widgetWithText(CheckboxListTile, l10n.showKotta);
       await tester.ensureVisible(checkbox);
       await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      final microphoneCheckbox = find.widgetWithText(
+        CheckboxListTile,
+        l10n.externalMicrophoneControl,
+      );
+      await tester.ensureVisible(microphoneCheckbox);
+      await tester.tap(microphoneCheckbox);
       await tester.pumpAndSettle();
       final close = find.text(save ? l10n.ok : l10n.cancel).hitTestable();
       await tester.ensureVisible(find.text(save ? l10n.ok : l10n.cancel).last);
@@ -576,10 +665,19 @@ void main() {
       expect(controller.appliedSettings, hasLength(save ? 1 : 0));
       expect(
         controller.settings.projectionControlButtons,
-        save ? {ProjectionControlAction.kotta} : <ProjectionControlAction>{},
+        save
+            ? {
+                ProjectionControlAction.kotta,
+                ProjectionControlAction.externalMicrophone,
+              }
+            : <ProjectionControlAction>{},
       );
       expect(
         find.byTooltip(l10n.showKotta),
+        save ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byTooltip(l10n.externalMicrophoneCommandsRequired),
         save ? findsOneWidget : findsNothing,
       );
     });

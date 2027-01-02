@@ -103,7 +103,8 @@ hogy mely műveletek kapjanak külön gombot a főképernyő vezérlősorában:
 **Énekrend dia**, **Zene lejátszása**, **Továbbítás a zene végén**,
 **Kotta mutatása**, **Akkordok mutatása**, **Háttérkép mutatása**,
 **Vezérlő ablak elrejtése**, **Vetítés helyett fénykép** és
-**Vetítés zárolása**. A választást a beállítások mentésével lehet megőrizni.
+**Vetítés zárolása**, valamint a támogatott platformokon a **Külső mikrofon**.
+A választást a beállítások mentésével lehet megőrizni.
 Alapértelmezésben a fényképnézet és a vetítés zárolása kap külön gombot.
 A **Megjelenítések** menü végén, elválasztóvonal alatt található
 **Beállítás...** pont közvetlenül ezt az alrészt nyitja meg. Innen megnyitva
@@ -118,6 +119,21 @@ zenelejátszásnál, a háttérképkapcsoló beállított háttérképnél, az a
 elrejtése helyi asztali vetítő használatakor, a fényképnézet pedig betöltött
 versszakfénykép esetén jelenik meg. Az átmenetileg nem használható gombok
 kijelölése megmarad, és a feltételek teljesülésekor ismét megjelennek.
+
+### Külső mikrofon
+
+Windows, Linux, Android és iOS rendszeren a **Külső mikrofon** a **Külső
+parancsok** beállításában a vetítés be- és kikapcsolásához megadott
+parancsokat használja. A gomb mindkét parancs megadása után válik aktívvá.
+Ekkor a mikrofon vetítés nélkül is bekapcsolható, vetítés közben pedig
+kikapcsolható.
+A gomb a vetítést nem kapcsolja át, és a következő vetítésváltáskor a hozzá
+tartozó automatikus parancs ismét lefut.
+
+Az ikon az utolsó sikeresen elindított parancsból következtet a mikrofon
+állapotára. Induláskor az állapot ismeretlen, ilyenkor az első kattintás
+a bekapcsoló parancsot indítja. A sikeres indítás nem ellenőrzi a külső
+eszköz tényleges állapotát.
 
 ## Gyorsbillentyűk
 

@@ -44,6 +44,7 @@ import '../services/linux_wireless_display_service.dart';
 import '../services/windows_wireless_display_service.dart';
 import '../services/miracast_session.dart';
 import '../services/external_command_service.dart';
+import '../services/external_microphone_control.dart';
 import '../services/system_shutdown_command_service.dart';
 import '../services/dtx_download_service.dart';
 import '../services/dtz_download_service.dart';
@@ -222,6 +223,10 @@ class DiatarMainController extends ChangeNotifier {
   String? _windowsWirelessDisplayName;
   final ExternalCommandService _externalCommandService =
       const ExternalCommandService();
+  late final ExternalMicrophoneControl _externalMicrophone =
+      ExternalMicrophoneControl(send: _runExternalCommand)
+        ..addListener(notifyListeners);
+
   final SystemShutdownCommandService _systemShutdownCommandService =
       const SystemShutdownCommandService();
 
@@ -5109,13 +5114,9 @@ class DiatarMainController extends ChangeNotifier {
     }
     showing = value;
     unawaited(_updatePicPlcLeds());
-    unawaited(
-      _runExternalCommand(
-        showing
-            ? settings.externalCommandOnProjectionOn
-            : settings.externalCommandOnProjectionOff,
-      ),
-    );
+    if (supportsExternalMicrophone) {
+      unawaited(_externalMicrophone.setEnabled(_microphoneCommands, value));
+    }
     _setStatus(showing ? 'statusProjectionOn' : 'statusProjectionOff');
     notifyListeners();
     _syncProjectionOnly();
@@ -6097,15 +6098,45 @@ class DiatarMainController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _runExternalCommand(String command) async {
+  MicrophoneCommands get _microphoneCommands => (
+    on: settings.externalCommandOnProjectionOn.trim(),
+    off: settings.externalCommandOnProjectionOff.trim(),
+  );
+
+  bool get supportsExternalMicrophone => _externalCommandService.isSupported;
+
+  bool get externalMicrophoneCommandsConfigured {
+    final commands = _microphoneCommands;
+    return commands.on.isNotEmpty && commands.off.isNotEmpty;
+  }
+
+  bool? get externalMicrophoneEnabled =>
+      _externalMicrophone.assumedEnabled(_microphoneCommands);
+
+  bool get externalMicrophoneSending => _externalMicrophone.isSending;
+
+  bool get externalMicrophoneCommandFailed =>
+      _externalMicrophone.lastCommandFailed(_microphoneCommands);
+
+  Future<void> toggleExternalMicrophone() async {
+    if (supportsExternalMicrophone) {
+      await _externalMicrophone.toggle(_microphoneCommands);
+    }
+  }
+
+  Future<bool> _runExternalCommand(String command) async {
     try {
       await _externalCommandService.run(command);
-    } on ProcessException catch (error) {
+      return true;
+    } catch (error) {
+      if (error is! ProcessException &&
+          error is! PlatformException &&
+          error is! MissingPluginException &&
+          error is! ExternalCommandException) {
+        rethrow;
+      }
       debugPrint('External command failed: $error');
-    } on PlatformException catch (error) {
-      debugPrint('External command failed: $error');
-    } on ExternalCommandException catch (error) {
-      debugPrint('External command failed: $error');
+      return false;
     }
   }
 
@@ -6129,6 +6160,7 @@ class DiatarMainController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _externalMicrophone.dispose();
     removeListener(_queueNavigationSessionSave);
     _stopWatchingWindowsWirelessDisplay();
     if (!kIsWeb && Platform.isLinux) {
